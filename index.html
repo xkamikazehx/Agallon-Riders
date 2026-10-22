@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="es">
 <head>
@@ -10,141 +11,306 @@
   <title>AGALLON RIDERS</title>
 </head>
 <body>
-  
-<div id="pantallaCarga" style="position:fixed;inset:0;z-index:99999;background:#000;display:flex;align-items:center;justify-content:center;">
-  <video id="videoIntro" autoplay muted playsinline preload="auto"
-    style="width:100%;height:100%;object-fit:cover;">
-    <source src="./video.mp4" type="video/mp4">
-  </video>
-  <button id="saltarIntro" style="position:absolute;bottom:30px;right:20px;background:#222;color:white;border:1px solid white;padding:10px 16px;border-radius:8px;">
-    SALTAR
-  </button>
-</div>
 
-<script>
-(function () {
-  const pantalla = document.getElementById("pantallaCarga");
-  const video = document.getElementById("videoIntro");
-  const saltar = document.getElementById("saltarIntro");
+  <!-- PANTALLA DE CARGA -->
+  <div id="pantallaCarga" style="position:fixed;inset:0;z-index:99999;background:#000;display:flex;align-items:center;justify-content:center;">
+    <video id="videoIntro" autoplay muted playsinline preload="auto"
+      style="width:100%;height:100%;object-fit:cover;">
+      <source src="./video.mp4" type="video/mp4">
+    </video>
+    <button id="saltarIntro" type="button"
+      style="position:absolute;bottom:30px;right:20px;background:#222;color:white;border:1px solid white;padding:10px 16px;border-radius:8px;">
+      SALTAR
+    </button>
+  </div>
 
-  function terminarIntro() {
-    pantalla.style.display = "none";
-  }
+  <script>
+    (function () {
+      const pantalla = document.getElementById("pantallaCarga");
+      const video = document.getElementById("videoIntro");
+      const saltar = document.getElementById("saltarIntro");
 
-  video.addEventListener("ended", terminarIntro);
-  video.addEventListener("error", terminarIntro);
-  saltar.addEventListener("click", terminarIntro);
+      let terminado = false;
 
-  video.play().catch(function () {
-    // Si el navegador bloquea la reproducción, se puede saltar.
-  });
+      function terminarIntro() {
+        if (terminado) return;
+        terminado = true;
+        pantalla.style.display = "none";
+        video.pause();
+      }
 
-  setTimeout(terminarIntro, 15000);
-})();
-</script>
+      video.addEventListener("ended", terminarIntro);
+      video.addEventListener("error", terminarIntro);
+      saltar.addEventListener("click", terminarIntro);
 
+      video.play().catch(function () {
+        // Si no se reproduce, se puede pulsar SALTAR.
+      });
+
+      setTimeout(terminarIntro, 15000);
+    })();
+  </script>
+
+  <!-- CABECERA -->
   <header class="topbar">
     <div class="brand-mark">
-  <img src="icon-192.png" alt="Logo AGALLON RIDERS">
-</div>
-    <div><strong>AGALLON RIDERS</strong><small>RUTAS · COMPAÑERISMO · AVENTURA</small></div>
+      <img src="icon-192.png" alt="Logo AGALLON RIDERS">
+    </div>
+    <div>
+      <strong>AGALLON RIDERS</strong>
+      <small>RUTAS · COMPAÑERISMO · AVENTURA</small>
+    </div>
     <button id="logoutBtn" class="ghost hidden">Cerrar sesión</button>
   </header>
+
   <main>
+
+    <!-- INICIO DE SESIÓN -->
     <section id="authView" class="panel auth-panel">
       <p class="eyebrow">BIENVENIDO AL CLUB</p>
       <h1>Tu próxima aventura empieza aquí.</h1>
       <p class="muted">Regístrate para crear tu perfil, añadir tus motos y apuntarte a rutas.</p>
+
       <form id="authForm">
-        <label>Correo electrónico<input id="email" type="email" autocomplete="email" required></label>
-        <label>Contraseña<input id="password" type="password" minlength="6" autocomplete="current-password" required></label>
+        <label>
+          Correo electrónico
+          <input id="email" type="email" autocomplete="email" required>
+        </label>
+
+        <label>
+          Contraseña
+          <div style="position:relative;display:flex;align-items:center;">
+            <input
+              id="password"
+              type="password"
+              minlength="6"
+              autocomplete="current-password"
+              required
+              style="width:100%;padding-right:55px;"
+            >
+            <button
+              type="button"
+              id="togglePassword"
+              aria-label="Mostrar contraseña"
+              aria-pressed="false"
+              style="position:absolute;right:5px;background:transparent;border:0;padding:8px;cursor:pointer;font-size:20px;"
+            >👁️</button>
+          </div>
+        </label>
+
         <div class="button-row">
           <button type="submit">Entrar</button>
           <button type="button" id="signupBtn" class="secondary">Crear cuenta</button>
         </div>
       </form>
+
       <p id="authMessage" class="message" role="status"></p>
       <p class="tiny muted">La creación de cuentas requiere configurar tu proyecto Supabase. Consulta LEEME.md.</p>
     </section>
 
+    <!-- APLICACIÓN -->
     <section id="appView" class="hidden">
+
       <div class="welcome">
-        <div><p class="eyebrow">PANEL DEL RIDER</p><h1>Hola, <span id="welcomeName">rider</span>.</h1><p class="muted">Organiza tus salidas y descubre quién rueda contigo.</p></div>
-        <div class="score-card"><span>MI RANKING</span><strong id="myPoints">0</strong><small>rutas completadas</small></div>
+        <div>
+          <p class="eyebrow">PANEL DEL RIDER</p>
+          <h1>Hola, <span id="welcomeName">rider</span>.</h1>
+          <p class="muted">Organiza tus salidas y descubre quién rueda contigo.</p>
+        </div>
+        <div class="score-card">
+          <span>MI RANKING</span>
+          <strong id="myPoints">0</strong>
+          <small>rutas completadas</small>
+        </div>
       </div>
+
       <nav class="tabs" aria-label="Secciones">
         <button class="tab active" data-tab="routes">Rutas</button>
         <button class="tab" data-tab="ranking">Ranking</button>
         <button class="tab" data-tab="garage">Mi garaje</button>
         <button class="tab" data-tab="profile">Mi perfil</button>
-        <button class="tab" data-tab="notifications">Avisos <span id="unreadCount" class="count">0</span></button>
+        <button class="tab" data-tab="notifications">
+          Avisos <span id="unreadCount" class="count">0</span>
+        </button>
       </nav>
 
+      <!-- RUTAS -->
       <section id="tab-routes" class="tab-content">
-        <div class="section-heading"><div><p class="eyebrow">CALENDARIO COMPARTIDO</p><h2>Próximas rutas</h2></div><button id="showRouteForm">+ Añadir ruta</button></div>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">CALENDARIO COMPARTIDO</p>
+            <h2>Próximas rutas</h2>
+          </div>
+          <button id="showRouteForm">+ Añadir ruta</button>
+        </div>
+
         <form id="routeForm" class="panel form-grid hidden">
-          <label>Nombre de la ruta<input id="routeTitle" required maxlength="100" placeholder="Ej. Vuelta por la montaña"></label>
-          <label>Fecha y hora<input id="routeDate" type="datetime-local" required></label>
-          <label>Punto de encuentro<input id="routeLocation" required maxlength="160" placeholder="Lugar de salida"></label>
-          <label>Destino<input id="routeDestination" maxlength="160" placeholder="Destino (opcional)"></label>
-          <label>Dificultad<select id="routeDifficulty"><option>Fácil</option><option selected>Media</option><option>Alta</option></select></label>
-          <label class="full">Descripción<textarea id="routeDescription" rows="3" maxlength="1500" placeholder="Detalles, recomendaciones, tipo de terreno..."></textarea></label>
-          <div class="button-row full"><button type="submit">Publicar ruta</button><button type="button" id="cancelRouteForm" class="secondary">Cancelar</button></div>
+          <label>Nombre de la ruta
+            <input id="routeTitle" required maxlength="100" placeholder="Ej. Vuelta por la montaña">
+          </label>
+
+          <label>Fecha y hora
+            <input id="routeDate" type="datetime-local" required>
+          </label>
+
+          <label>Punto de encuentro
+            <input id="routeLocation" required maxlength="160" placeholder="Lugar de salida">
+          </label>
+
+          <label>Destino
+            <input id="routeDestination" maxlength="160" placeholder="Destino (opcional)">
+          </label>
+
+          <label>Dificultad
+            <select id="routeDifficulty">
+              <option>Fácil</option>
+              <option selected>Media</option>
+              <option>Alta</option>
+            </select>
+          </label>
+
+          <label class="full">Descripción
+            <textarea id="routeDescription" rows="3" maxlength="1500" placeholder="Detalles, recomendaciones, tipo de terreno..."></textarea>
+          </label>
+
+          <div class="button-row full">
+            <button type="submit">Publicar ruta</button>
+            <button type="button" id="cancelRouteForm" class="secondary">Cancelar</button>
+          </div>
         </form>
-        <div id="routesList" class="card-grid"><div class="panel muted">Inicia sesión y configura Supabase para cargar las rutas.</div></div>
+
+        <div id="routesList" class="card-grid">
+          <div class="panel muted">Inicia sesión y configura Supabase para cargar las rutas.</div>
+        </div>
       </section>
 
+      <!-- RANKING -->
       <section id="tab-ranking" class="tab-content hidden">
-        <p class="eyebrow">ASISTENCIAS CONFIRMADAS</p><h2>Ranking de riders</h2>
+        <p class="eyebrow">ASISTENCIAS CONFIRMADAS</p>
+        <h2>Ranking de riders</h2>
         <p class="muted">Una ruta realmente completada = 1 punto. Apuntarse no suma puntos; el organizador confirma la asistencia.</p>
         <div id="rankingList" class="panel"></div>
       </section>
 
+      <!-- GARAJE -->
       <section id="tab-garage" class="tab-content hidden">
-        <div class="section-heading"><div><p class="eyebrow">MI GARAJE</p><h2>Mis motos</h2></div></div>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">MI GARAJE</p>
+            <h2>Mis motos</h2>
+          </div>
+        </div>
+
         <form id="bikeForm" class="panel form-grid">
-          <label>Marca<input id="bikeBrand" required maxlength="80" placeholder="Ej. KTM"></label>
-          <label>Modelo<input id="bikeModel" required maxlength="100" placeholder="Ej. EXC"></label>
-          <label>Cilindrada (cc)<input id="bikeCc" type="number" min="1" max="3000" placeholder="Ej. 300"></label>
-          <label>Año<input id="bikeYear" type="number" min="1950" max="2100" placeholder="Ej. 2024"></label>
-          <label class="full">Descripción / modificaciones<textarea id="bikeDescription" rows="2" maxlength="1000"></textarea></label>
-          <label class="full">Foto de la moto<input id="bikePhoto" type="file" accept="image/*"></label>
-          <div class="full"><button type="submit">Añadir moto</button></div>
+          <label>Marca
+            <input id="bikeBrand" required maxlength="80" placeholder="Ej. KTM">
+          </label>
+
+          <label>Modelo
+            <input id="bikeModel" required maxlength="100" placeholder="Ej. EXC">
+          </label>
+
+          <label>Cilindrada (cc)
+            <input id="bikeCc" type="number" min="1" max="3000" placeholder="Ej. 300">
+          </label>
+
+          <label>Año
+            <input id="bikeYear" type="number" min="1950" max="2100" placeholder="Ej. 2024">
+          </label>
+
+          <label class="full">Descripción / modificaciones
+            <textarea id="bikeDescription" rows="2" maxlength="1000"></textarea>
+          </label>
+
+          <label class="full">Foto de la moto
+            <input id="bikePhoto" type="file" accept="image/*">
+          </label>
+
+          <div class="full">
+            <button type="submit">Añadir moto</button>
+          </div>
         </form>
+
         <div id="bikesList" class="card-grid"></div>
       </section>
 
+      <!-- PERFIL -->
       <section id="tab-profile" class="tab-content hidden">
-        <p class="eyebrow">TU IDENTIDAD EN EL CLUB</p><h2>Mi perfil</h2>
+        <p class="eyebrow">TU IDENTIDAD EN EL CLUB</p>
+        <h2>Mi perfil</h2>
+
         <form id="profileForm" class="panel form-grid">
-          <label>Nombre o apodo<input id="profileName" required maxlength="80" placeholder="Tu nombre de rider"></label>
-          <label>Fecha de nacimiento (opcional)<input id="profileBirth" type="date"></label>
-          <label class="full">Biografía<textarea id="profileBio" rows="3" maxlength="500" placeholder="Cuéntales algo a los demás riders..."></textarea></label>
-          <label class="full">Foto de perfil<input id="profilePhoto" type="file" accept="image/*"></label>
-          <div class="full"><button type="submit">Guardar perfil</button></div>
+          <label>Nombre o apodo
+            <input id="profileName" required maxlength="80" placeholder="Tu nombre de rider">
+          </label>
+
+          <label>Fecha de nacimiento (opcional)
+            <input id="profileBirth" type="date">
+          </label>
+
+          <label class="full">Biografía
+            <textarea id="profileBio" rows="3" maxlength="500" placeholder="Cuéntales algo a los demás riders..."></textarea>
+          </label>
+
+          <label class="full">Foto de perfil
+            <input id="profilePhoto" type="file" accept="image/*">
+          </label>
+
+          <div class="full">
+            <button type="submit">Guardar perfil</button>
+          </div>
         </form>
+
         <p class="muted tiny">Los perfiles, las motos y las estadísticas serán visibles para los miembros registrados. No publiques datos personales que no quieras compartir.</p>
       </section>
 
+      <!-- NOTIFICACIONES -->
       <section id="tab-notifications" class="tab-content hidden">
-        <p class="eyebrow">NOVEDADES DEL CLUB</p><h2>Notificaciones</h2>
+        <p class="eyebrow">NOVEDADES DEL CLUB</p>
+        <h2>Notificaciones</h2>
         <div id="notificationsList" class="panel"></div>
       </section>
+
       <p id="appMessage" class="message" role="status"></p>
     </section>
   </main>
+
   <footer>AGALLON RIDERS <span>·</span> Hecho para salir a rodar.</footer>
+
+  <!-- MOSTRAR / OCULTAR CONTRASEÑA -->
+  <script>
+    (function () {
+      const passwordInput = document.getElementById("password");
+      const togglePassword = document.getElementById("togglePassword");
+
+      togglePassword.addEventListener("click", function () {
+        const mostrar = passwordInput.type === "password";
+
+        passwordInput.type = mostrar ? "text" : "password";
+        togglePassword.textContent = mostrar ? "🙈" : "👁️";
+        togglePassword.setAttribute(
+          "aria-label",
+          mostrar ? "Ocultar contraseña" : "Mostrar contraseña"
+        );
+        togglePassword.setAttribute("aria-pressed", String(mostrar));
+      });
+    })();
+  </script>
+
+  <!-- LÓGICA DE LA APLICACIÓN -->
   <script type="module" src="app.js"></script>
-  
-<script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js")
-        .catch((error) => {
-          console.error("Error al registrar el service worker:", error);
-        });
-    });
-  }
+
+  <!-- SERVICE WORKER -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js")
+          .catch(function (error) {
+            console.error("Error al registrar el service worker:", error);
+          });
+      });
+    }
+  </script>
 
 </body>
 </html>
