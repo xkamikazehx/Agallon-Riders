@@ -9,7 +9,84 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <title>AGALLON RIDERS</title>
+
+  <style>
+    /* Apartado de descarga */
+    .download-section {
+      margin: 24px 0;
+      padding: 22px;
+      border: 1px solid #383838;
+      border-radius: 18px;
+      background: #111;
+      color: #fff;
+    }
+
+    .download-section h2 {
+      margin-top: 0;
+    }
+
+    .download-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    .download-card {
+      padding: 18px;
+      border: 1px solid #444;
+      border-radius: 14px;
+      background: #1b1b1b;
+    }
+
+    .download-card h3 {
+      margin-top: 0;
+    }
+
+    .download-card p {
+      line-height: 1.5;
+    }
+
+    .download-button {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px 15px;
+      border: 0;
+      border-radius: 9px;
+      background: #d71920;
+      color: #fff;
+      text-align: center;
+      text-decoration: none;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .download-button:hover {
+      background: #b9141a;
+    }
+
+    .download-button.secondary-download {
+      border: 1px solid #777;
+      background: #252525;
+    }
+
+    .download-note {
+      margin-top: 18px;
+      color: #bbb;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .install-steps {
+      padding-left: 20px;
+      line-height: 1.7;
+    }
+  </style>
 </head>
+
 <body>
 
   <!-- PANTALLA DE CARGA -->
@@ -43,9 +120,7 @@
       video.addEventListener("error", terminarIntro);
       saltar.addEventListener("click", terminarIntro);
 
-      video.play().catch(function () {
-        // Si no se reproduce, se puede pulsar SALTAR.
-      });
+      video.play().catch(function () {});
 
       setTimeout(terminarIntro, 15000);
     })();
@@ -80,21 +155,14 @@
         <label>
           Contraseña
           <div style="position:relative;display:flex;align-items:center;">
-            <input
-              id="password"
-              type="password"
-              minlength="6"
-              autocomplete="current-password"
-              required
-              style="width:100%;padding-right:55px;"
-            >
-            <button
-              type="button"
-              id="togglePassword"
-              aria-label="Mostrar contraseña"
-              aria-pressed="false"
-              style="position:absolute;right:5px;background:transparent;border:0;padding:8px;cursor:pointer;font-size:20px;"
-            >👁️</button>
+            <input id="password" type="password" minlength="6"
+              autocomplete="current-password" required
+              style="width:100%;padding-right:55px;">
+            <button type="button" id="togglePassword"
+              aria-label="Mostrar contraseña" aria-pressed="false"
+              style="position:absolute;right:5px;background:transparent;border:0;padding:8px;cursor:pointer;font-size:20px;">
+              👁️
+            </button>
           </div>
         </label>
 
@@ -106,6 +174,73 @@
 
       <p id="authMessage" class="message" role="status"></p>
       <p class="tiny muted">La creación de cuentas requiere configurar tu proyecto Supabase. Consulta LEEME.md.</p>
+    </section>
+
+    <!-- DESCARGAS: VISIBLE SIN INICIAR SESIÓN -->
+    <section id="downloadSection" class="download-section">
+      <p class="eyebrow">LLEVA EL CLUB CONTIGO</p>
+      <h2>Descargar AGALLON RIDERS</h2>
+      <p>Accede a tu comunidad motera desde el móvil o el ordenador.</p>
+
+      <div class="download-grid">
+
+        <!-- ANDROID -->
+        <article class="download-card">
+          <h3>🤖 Android</h3>
+          <p>Descarga el archivo APK e instala la aplicación en tu teléfono Android.</p>
+
+          <a class="download-button"
+             href="./Agallon-Riders.apk"
+             download>
+            DESCARGAR APK
+          </a>
+
+          <p class="download-note">
+            Necesitas el APK firmado de la aplicación. Si Android te lo solicita,
+            autoriza la instalación desde el navegador o la fuente desde la que lo descargues.
+            Instala únicamente archivos en los que confíes.
+          </p>
+        </article>
+
+        <!-- IPHONE -->
+        <article class="download-card">
+          <h3>🍎 iPhone / iOS</h3>
+          <p>Usa la versión web de AGALLON RIDERS y añade su icono a la pantalla de inicio.</p>
+
+          <a class="download-button"
+             href="https://agallon-riders.crespo94fad.workers.dev/">
+            ABRIR AGALLON RIDERS
+          </a>
+
+          <ol class="install-steps">
+            <li>Abre la aplicación en Safari.</li>
+            <li>Pulsa el botón Compartir.</li>
+            <li>Selecciona «Añadir a pantalla de inicio».</li>
+            <li>Pulsa «Añadir».</li>
+          </ol>
+
+          <p class="download-note">
+            El iPhone no puede instalar APK. Esta opción instala un acceso a la aplicación web,
+            no una aplicación nativa de la App Store.
+          </p>
+        </article>
+
+        <!-- ORDENADOR -->
+        <article class="download-card">
+          <h3>💻 Ordenador</h3>
+          <p>Entra desde el navegador para consultar rutas, miembros y clasificaciones.</p>
+
+          <a class="download-button secondary-download"
+             href="https://agallon-riders.crespo94fad.workers.dev/">
+            ABRIR VERSIÓN WEB
+          </a>
+        </article>
+
+      </div>
+
+      <p class="download-note">
+        AGALLON RIDERS · Rutas · Compañerismo · Aventura
+      </p>
     </section>
 
     <!-- APLICACIÓN -->
@@ -148,19 +283,15 @@
           <label>Nombre de la ruta
             <input id="routeTitle" required maxlength="100" placeholder="Ej. Vuelta por la montaña">
           </label>
-
           <label>Fecha y hora
             <input id="routeDate" type="datetime-local" required>
           </label>
-
           <label>Punto de encuentro
             <input id="routeLocation" required maxlength="160" placeholder="Lugar de salida">
           </label>
-
           <label>Destino
             <input id="routeDestination" maxlength="160" placeholder="Destino (opcional)">
           </label>
-
           <label>Dificultad
             <select id="routeDifficulty">
               <option>Fácil</option>
@@ -168,11 +299,9 @@
               <option>Alta</option>
             </select>
           </label>
-
           <label class="full">Descripción
             <textarea id="routeDescription" rows="3" maxlength="1500" placeholder="Detalles, recomendaciones, tipo de terreno..."></textarea>
           </label>
-
           <div class="button-row full">
             <button type="submit">Publicar ruta</button>
             <button type="button" id="cancelRouteForm" class="secondary">Cancelar</button>
@@ -205,27 +334,21 @@
           <label>Marca
             <input id="bikeBrand" required maxlength="80" placeholder="Ej. KTM">
           </label>
-
           <label>Modelo
             <input id="bikeModel" required maxlength="100" placeholder="Ej. EXC">
           </label>
-
           <label>Cilindrada (cc)
             <input id="bikeCc" type="number" min="1" max="3000" placeholder="Ej. 300">
           </label>
-
           <label>Año
             <input id="bikeYear" type="number" min="1950" max="2100" placeholder="Ej. 2024">
           </label>
-
           <label class="full">Descripción / modificaciones
             <textarea id="bikeDescription" rows="2" maxlength="1000"></textarea>
           </label>
-
           <label class="full">Foto de la moto
             <input id="bikePhoto" type="file" accept="image/*">
           </label>
-
           <div class="full">
             <button type="submit">Añadir moto</button>
           </div>
@@ -243,19 +366,15 @@
           <label>Nombre o apodo
             <input id="profileName" required maxlength="80" placeholder="Tu nombre de rider">
           </label>
-
           <label>Fecha de nacimiento (opcional)
             <input id="profileBirth" type="date">
           </label>
-
           <label class="full">Biografía
             <textarea id="profileBio" rows="3" maxlength="500" placeholder="Cuéntales algo a los demás riders..."></textarea>
           </label>
-
           <label class="full">Foto de perfil
             <input id="profilePhoto" type="file" accept="image/*">
           </label>
-
           <div class="full">
             <button type="submit">Guardar perfil</button>
           </div>
@@ -285,7 +404,6 @@
 
       togglePassword.addEventListener("click", function () {
         const mostrar = passwordInput.type === "password";
-
         passwordInput.type = mostrar ? "text" : "password";
         togglePassword.textContent = mostrar ? "🙈" : "👁️";
         togglePassword.setAttribute(
