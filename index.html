@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#d71920">
+  <meta name="description" content="AGALLON RIDERS: comunidad motera, rutas, garaje y ranking.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>AGALLON RIDERS</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">
+  <img src="icon-192.png" alt="Logo AGALLON RIDERS">
+</div>
+    <div><strong>AGALLON RIDERS</strong><small>RUTAS · COMPAÑERISMO · AVENTURA</small></div>
+    <button id="logoutBtn" class="ghost hidden">Cerrar sesión</button>
+  </header>
+
+  <main>
+    <section id="authView" class="panel auth-panel">
+      <p class="eyebrow">BIENVENIDO AL CLUB</p>
+      <h1>Tu próxima aventura empieza aquí.</h1>
+      <p class="muted">Regístrate para crear tu perfil, añadir tus motos y apuntarte a rutas.</p>
+      <form id="authForm">
+        <label>Correo electrónico<input id="email" type="email" autocomplete="email" required></label>
+        <label>Contraseña<input id="password" type="password" minlength="6" autocomplete="current-password" required></label>
+        <div class="button-row">
+          <button type="submit">Entrar</button>
+          <button type="button" id="signupBtn" class="secondary">Crear cuenta</button>
+        </div>
+      </form>
+      <p id="authMessage" class="message" role="status"></p>
+      <p class="tiny muted">La creación de cuentas requiere configurar tu proyecto Supabase. Consulta LEEME.md.</p>
+    </section>
+
+    <section id="appView" class="hidden">
+      <div class="welcome">
+        <div><p class="eyebrow">PANEL DEL RIDER</p><h1>Hola, <span id="welcomeName">rider</span>.</h1><p class="muted">Organiza tus salidas y descubre quién rueda contigo.</p></div>
+        <div class="score-card"><span>MI RANKING</span><strong id="myPoints">0</strong><small>rutas completadas</small></div>
+      </div>
+      <nav class="tabs" aria-label="Secciones">
+        <button class="tab active" data-tab="routes">Rutas</button>
+        <button class="tab" data-tab="ranking">Ranking</button>
+        <button class="tab" data-tab="garage">Mi garaje</button>
+        <button class="tab" data-tab="profile">Mi perfil</button>
+        <button class="tab" data-tab="notifications">Avisos <span id="unreadCount" class="count">0</span></button>
+      </nav>
+
+      <section id="tab-routes" class="tab-content">
+        <div class="section-heading"><div><p class="eyebrow">CALENDARIO COMPARTIDO</p><h2>Próximas rutas</h2></div><button id="showRouteForm">+ Añadir ruta</button></div>
+        <form id="routeForm" class="panel form-grid hidden">
+          <label>Nombre de la ruta<input id="routeTitle" required maxlength="100" placeholder="Ej. Vuelta por la montaña"></label>
+          <label>Fecha y hora<input id="routeDate" type="datetime-local" required></label>
+          <label>Punto de encuentro<input id="routeLocation" required maxlength="160" placeholder="Lugar de salida"></label>
+          <label>Destino<input id="routeDestination" maxlength="160" placeholder="Destino (opcional)"></label>
+          <label>Dificultad<select id="routeDifficulty"><option>Fácil</option><option selected>Media</option><option>Alta</option></select></label>
+          <label class="full">Descripción<textarea id="routeDescription" rows="3" maxlength="1500" placeholder="Detalles, recomendaciones, tipo de terreno..."></textarea></label>
+          <div class="button-row full"><button type="submit">Publicar ruta</button><button type="button" id="cancelRouteForm" class="secondary">Cancelar</button></div>
+        </form>
+        <div id="routesList" class="card-grid"><div class="panel muted">Inicia sesión y configura Supabase para cargar las rutas.</div></div>
+      </section>
+
+      <section id="tab-ranking" class="tab-content hidden">
+        <p class="eyebrow">ASISTENCIAS CONFIRMADAS</p><h2>Ranking de riders</h2>
+        <p class="muted">Una ruta realmente completada = 1 punto. Apuntarse no suma puntos; el organizador confirma la asistencia.</p>
+        <div id="rankingList" class="panel"></div>
+      </section>
+
+      <section id="tab-garage" class="tab-content hidden">
+        <div class="section-heading"><div><p class="eyebrow">MI GARAJE</p><h2>Mis motos</h2></div></div>
+        <form id="bikeForm" class="panel form-grid">
+          <label>Marca<input id="bikeBrand" required maxlength="80" placeholder="Ej. KTM"></label>
+          <label>Modelo<input id="bikeModel" required maxlength="100" placeholder="Ej. EXC"></label>
+          <label>Cilindrada (cc)<input id="bikeCc" type="number" min="1" max="3000" placeholder="Ej. 300"></label>
+          <label>Año<input id="bikeYear" type="number" min="1950" max="2100" placeholder="Ej. 2024"></label>
+          <label class="full">Descripción / modificaciones<textarea id="bikeDescription" rows="2" maxlength="1000"></textarea></label>
+          <label class="full">Foto de la moto<input id="bikePhoto" type="file" accept="image/*"></label>
+          <div class="full"><button type="submit">Añadir moto</button></div>
+        </form>
+        <div id="bikesList" class="card-grid"></div>
+      </section>
+
+      <section id="tab-profile" class="tab-content hidden">
+        <p class="eyebrow">TU IDENTIDAD EN EL CLUB</p><h2>Mi perfil</h2>
+        <form id="profileForm" class="panel form-grid">
+          <label>Nombre o apodo<input id="profileName" required maxlength="80" placeholder="Tu nombre de rider"></label>
+          <label>Fecha de nacimiento (opcional)<input id="profileBirth" type="date"></label>
+          <label class="full">Biografía<textarea id="profileBio" rows="3" maxlength="500" placeholder="Cuéntales algo a los demás riders..."></textarea></label>
+          <label class="full">Foto de perfil<input id="profilePhoto" type="file" accept="image/*"></label>
+          <div class="full"><button type="submit">Guardar perfil</button></div>
+        </form>
+        <p class="muted tiny">Los perfiles, las motos y las estadísticas serán visibles para los miembros registrados. No publiques datos personales que no quieras compartir.</p>
+      </section>
+
+      <section id="tab-notifications" class="tab-content hidden">
+        <p class="eyebrow">NOVEDADES DEL CLUB</p><h2>Notificaciones</h2>
+        <div id="notificationsList" class="panel"></div>
+      </section>
+      <p id="appMessage" class="message" role="status"></p>
+    </section>
+  </main>
+  <footer>AGALLON RIDERS <span>·</span> Hecho para salir a rodar.</footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
