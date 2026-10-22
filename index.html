@@ -10,6 +10,39 @@
   <title>AGALLON RIDERS</title>
 </head>
 <body>
+  
+<div id="pantallaCarga" style="position:fixed;inset:0;z-index:99999;background:#000;display:flex;align-items:center;justify-content:center;">
+  <video id="videoIntro" autoplay muted playsinline preload="auto"
+    style="width:100%;height:100%;object-fit:cover;">
+    <source src="./video.mp4" type="video/mp4">
+  </video>
+  <button id="saltarIntro" style="position:absolute;bottom:30px;right:20px;background:#222;color:white;border:1px solid white;padding:10px 16px;border-radius:8px;">
+    SALTAR
+  </button>
+</div>
+
+<script>
+(function () {
+  const pantalla = document.getElementById("pantallaCarga");
+  const video = document.getElementById("videoIntro");
+  const saltar = document.getElementById("saltarIntro");
+
+  function terminarIntro() {
+    pantalla.style.display = "none";
+  }
+
+  video.addEventListener("ended", terminarIntro);
+  video.addEventListener("error", terminarIntro);
+  saltar.addEventListener("click", terminarIntro);
+
+  video.play().catch(function () {
+    // Si el navegador bloquea la reproducción, se puede saltar.
+  });
+
+  setTimeout(terminarIntro, 15000);
+})();
+</script>
+
   <header class="topbar">
     <div class="brand-mark">
   <img src="icon-192.png" alt="Logo AGALLON RIDERS">
