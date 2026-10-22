@@ -113,6 +113,37 @@
     });
   }
 </script>
+  <audio id="sonidoMoto" preload="auto">
+    <source src="./moto.mp3" type="audio/mpeg">
+  </audio>
 
+  <script>
+    (() => {
+      const moto = document.getElementById("sonidoMoto");
+      let intentado = false;
+
+      async function reproducirMoto() {
+        if (intentado) return;
+        intentado = true;
+
+        try {
+          moto.volume = 0.7;
+          await moto.play();
+        } catch (error) {
+          intentado = false;
+        }
+      }
+
+      window.addEventListener("load", reproducirMoto);
+
+      document.addEventListener("pointerdown", reproducirMoto, {
+        once: true
+      });
+
+      document.addEventListener("keydown", reproducirMoto, {
+        once: true
+      });
+    })();
+  </script>
 </body>
 </html>
