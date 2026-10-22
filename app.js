@@ -36,7 +36,75 @@ $('routeForm').addEventListener('submit',async e=>{e.preventDefault();try{const 
 async function loadRoutes(){const {data,error}=await supabase.from('routes').select('*,profiles:created_by(display_name),route_signups(user_id)').gte('starts_at',new Date(Date.now()-86400000).toISOString()).order('starts_at');if(error)return message('appMessage',error.message,true);routes=data||[];$('routesList').innerHTML=routes.map(r=>{const signed=(r.route_signups||[]).some(s=>s.user_id===currentUser.id);const date=new Date(r.starts_at);return `<article class="route-card"><span class="pill">${escapeHtml(r.difficulty)}</span><h3>${escapeHtml(r.title)}</h3><div class="route-meta"><span>📅 ${date.toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'})}</span><span>📍 ${escapeHtml(r.location)}</span></div>${r.destination?`<p><b>Destino:</b> ${escapeHtml(r.destination)}</p>`:''}<p>${escapeHtml(r.description||'')}</p><p class="muted tiny">Organiza: ${escapeHtml(r.profiles?.display_name||'Rider')}</p><button data-signup="${r.id}" class="${signed?'secondary':''}">${signed?'Cancelar inscripción':'Apuntarme'}</button>${r.created_by===currentUser.id?` <button class="secondary" data-finish="${r.id}">Confirmar asistencia</button>`:''}</article>`}).join('')||'<div class="panel muted">Todavía no hay rutas próximas. ¡Sé el primero en proponer una!</div>';document.querySelectorAll('[data-signup]').forEach(btn=>btn.addEventListener('click',()=>toggleSignup(btn.dataset.signup)));document.querySelectorAll('[data-finish]').forEach(btn=>btn.addEventListener('click',()=>confirmAttendance(btn.dataset.finish)));}
 async function toggleSignup(routeId){const {data:existing,error:findError}=await supabase.from('route_signups').select('id').eq('route_id',routeId).eq('user_id',currentUser.id).maybeSingle();if(findError)return message('appMessage',findError.message,true);const result=existing?await supabase.from('route_signups').delete().eq('id',existing.id):await supabase.from('route_signups').insert({route_id:routeId,user_id:currentUser.id});if(result.error)return message('appMessage',result.error.message,true);await loadRoutes();message('appMessage',existing?'Inscripción cancelada.':'¡Ya estás apuntado a la ruta!');}
 async function confirmAttendance(routeId){const {data:signups,error}=await supabase.from('route_signups').select('user_id,profiles(display_name)').eq('route_id',routeId);if(error)return message('appMessage',error.message,true);if(!signups?.length)return message('appMessage','Todavía no hay inscritos en esta ruta.',true);const chosen=prompt('Introduce los números de los asistentes separados por comas:\n'+signups.map((s,i)=>`${i+1}. ${s.profiles?.display_name||'Rider'}`).join('\n'));if(chosen===null)return;const indexes=[...new Set(chosen.split(',').map(x=>Number(x.trim())-1).filter(n=>Number.isInteger(n)&&n>=0&&n<signups.length))];for(const i of indexes){const {error:insertError}=await supabase.from('attendance').upsert({route_id:routeId,user_id:signups[i].user_id,confirmed_by:currentUser.id},{onConflict:'route_id,user_id'});if(insertError)return message('appMessage',insertError.message,true);}await loadRanking();message('appMessage',`${indexes.length} asistencias confirmadas. Cada ruta suma un punto por persona.`);}
-async function loadRanking(){const {data,error}=await supabase.from('attendance').select('user_id,profiles(display_name)');if(error)return message('appMessage',error.message,true);const counts={};for(const a of data||[]){const name=a.profiles?.display_name||'Rider';counts[a.user_id]??={name,points:0};counts[a.user_id].points++;}const list=Object.entries(counts).map(([id,v])=>({id,...v})).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name));$('rankingList').innerHTML=list.map((r,i)=>`<div class="ranking-row"><div class="rank-number">${i+1}</div><div class="rank-name">${escapeHtml(r.name)}${r.id===currentUser.id?' <span class="pill">Tú</span>':''}</div><div class="rank-points">${r.points} pt${r.points===1?'o':'os'}</div></div>`).join('')||'<p class="muted">El ranking aparecerá cuando se confirmen las primeras asistencias.</p>';$('myPoints').textContent=counts[currentUser.id]?.points||0;}
+
+async function loadRanking() {
+  const rankingElement = $('rankingList');
+  rankingElement.innerHTML =
+    '<p class="muted">Cargando clasificación...</p>';
+
+  try {
+    // Obtener todos los integrantes registrados.
+    const { data: members, error: membersError } = await supabase
+      .from('profiles')
+      .select('id, display_name');
+
+    if (membersError) throw membersError;
+
+    // Obtener las asistencias confirmadas.
+    const { data: attendance, error: attendanceError } = await supabase
+      .from('attendance')
+      .select('user_id');
+
+    if (attendanceError) throw attendanceError;
+
+    // Contar los puntos de cada integrante.
+    const pointsByUser = {};
+
+    for (const record of attendance || []) {
+      pointsByUser[record.user_id] =
+        (pointsByUser[record.user_id] || 0) + 1;
+    }
+
+    // Incluir también a los integrantes con cero puntos.
+    const list = (members || []).map(member => ({
+      id: member.id,
+      name: member.display_name || 'Rider',
+      points: pointsByUser[member.id] || 0
+    }));
+
+    // Ordenar por puntos y después alfabéticamente.
+    list.sort((a, b) =>
+      b.points - a.points ||
+      a.name.localeCompare(b.name, 'es')
+    );
+
+    // Mostrar la clasificación completa.
+    rankingElement.innerHTML = list.map((rider, index) => `
+      <div class="ranking-row">
+        <div class="rank-number">${index + 1}</div>
+        <div class="rank-name">
+          ${escapeHtml(rider.name)}
+          ${rider.id === currentUser.id
+            ? ' <span class="pill">Tú</span>'
+            : ''}
+        </div>
+        <div class="rank-points">
+          ${rider.points} ${rider.points === 1 ? 'punto' : 'puntos'}
+        </div>
+      </div>
+    `).join('') ||
+      '<p class="muted">Todavía no hay integrantes registrados.</p>';
+
+    // Actualizar los puntos personales.
+    $('myPoints').textContent = pointsByUser[currentUser.id] || 0;
+
+  } catch (error) {
+    rankingElement.innerHTML =
+      '<p class="muted">No se pudo cargar el ranking.</p>';
+    message('appMessage', error.message, true);
+  }
+}
+
 async function loadNotifications(){const {data,error}=await supabase.from('notifications').select('id,title,body,created_at,route_id').or(`recipient_id.is.null,recipient_id.eq.${currentUser.id}`).order('created_at',{ascending:false}).limit(50);if(error)return message('appMessage',error.message,true);$('notificationsList').innerHTML=(data||[]).map(n=>`<article class="item-card"><h3>${escapeHtml(n.title)}</h3><p>${escapeHtml(n.body||'')}</p><p class="muted tiny">${new Date(n.created_at).toLocaleString('es-ES')}</p></article>`).join('')||'<p class="muted">Todavía no hay notificaciones.</p>';$('unreadCount').textContent=(data||[]).length;}
 let realtimeStarted=false;function startRealtime(){if(realtimeStarted)return;realtimeStarted=true;supabase.channel('agallon-live').on('postgres_changes',{event:'*',schema:'public'},()=>{loadRoutes();loadRanking();loadNotifications();}).subscribe();}
 if(supabase){supabase.auth.getSession().then(async({data})=>{if(data.session)await boot(data.session.user);});supabase.auth.onAuthStateChange(async(event,session)=>{if(event==='SIGNED_IN'&&session&&!currentUser)await boot(session.user);if(event==='SIGNED_OUT'){currentUser=null;showAuth();}});}
