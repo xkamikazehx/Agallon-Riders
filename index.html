@@ -17,7 +17,6 @@
     <div><strong>AGALLON RIDERS</strong><small>RUTAS · COMPAÑERISMO · AVENTURA</small></div>
     <button id="logoutBtn" class="ghost hidden">Cerrar sesión</button>
   </header>
-
   <main>
     <section id="authView" class="panel auth-panel">
       <p class="eyebrow">BIENVENIDO AL CLUB</p>
@@ -103,5 +102,17 @@
   </main>
   <footer>AGALLON RIDERS <span>·</span> Hecho para salir a rodar.</footer>
   <script type="module" src="app.js"></script>
+  
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js")
+        .catch((error) => {
+          console.error("Error al registrar el service worker:", error);
+        });
+    });
+  }
+</script>
+
 </body>
 </html>
