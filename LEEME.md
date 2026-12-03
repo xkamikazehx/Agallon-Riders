@@ -11,7 +11,8 @@ Ya no usa Supabase.
 - **Navegación**: mapa con tu posición, velocímetro y botones a Google Maps / Waze.
 - **Chat del club** con frases rápidas, emojis y compartir ubicación.
 - **Minijuego** «Esquiva las bicis» con ranking.
-- **Ranking**, perfiles públicos con garaje y **Avisos** del club.
+- **Miembros**: todos los riders con su perfil y garaje, y **mensajes privados** entre dos (con «leído»).
+- **Ranking** y **Avisos** del club (campana de arriba).
 - **Administración**: contraseñas temporales para quien la olvide, nombrar administradores e importar
   los datos de la app antigua.
 
@@ -50,7 +51,7 @@ Cada vez que cambies archivos de `public/`, sube el número de `CACHE_NAME` en `
 ## Notificaciones
 Llegan al móvil **aunque la app esté cerrada** (Android con la APK o Chrome; en iPhone, solo si se añade
 la app a la pantalla de inicio):
-- 💬 cada mensaje del chat, 🏍️ cada ruta nueva, 👋 «¡Saluda a …!» cuando alguien se registra y
+- ✉️ los mensajes privados que te envíen, 💬 cada mensaje del chat, 🏍️ cada ruta nueva, 👋 «¡Saluda a …!» cuando alguien se registra y
   📢 los avisos del club (siempre a todos menos a quien lo ha creado);
 - 🛢️/🛞 el mantenimiento vencido de tus motos (revisión diaria a las 9:05 aprox.).
 

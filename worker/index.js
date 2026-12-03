@@ -193,7 +193,7 @@ const publicUser = (u) => u && ({
   is_admin: !!u.is_admin, created_at: u.created_at,
 });
 // Datos propios (incluye los privados).
-const NOTIFY_PREFS = ['notify_chat', 'notify_routes', 'notify_members', 'notify_notices'];
+const NOTIFY_PREFS = ['notify_chat', 'notify_routes', 'notify_members', 'notify_notices', 'notify_dm'];
 const selfUser = (u) => u && ({
   ...publicUser(u), email: u.email, birth_date: u.birth_date, must_change_password: !!u.must_change_password,
   notifications: Object.fromEntries(NOTIFY_PREFS.map((k) => [k, u[k] === undefined ? true : !!u[k]])),
@@ -397,9 +397,10 @@ on('GET', '/images/:id', async ({ db, params }) => {
 
 on('GET', '/members', async ({ db }) => {
   const rows = await all(db,
-    `SELECT u.*, (SELECT COUNT(*) FROM attendance a WHERE a.user_id = u.id) AS points
+    `SELECT u.*, (SELECT COUNT(*) FROM attendance a WHERE a.user_id = u.id) AS points,
+            (SELECT COUNT(*) FROM bikes b WHERE b.owner_id = u.id) AS bikes_count
      FROM users u ORDER BY points DESC, u.display_name COLLATE NOCASE`);
-  return json({ members: rows.map((u) => ({ ...publicUser(u), points: u.points })) });
+  return json({ members: rows.map((u) => ({ ...publicUser(u), points: u.points, bikes_count: u.bikes_count })) });
 });
 
 on('GET', '/members/:id', async ({ db, params }) => {
@@ -716,6 +717,69 @@ on('POST', '/game/score', async ({ request, db, user }) => {
 });
 
 // ---------------------------------------------------------------------------
+// MENSAJES PRIVADOS (solo los ven el remitente y el destinatario)
+// ---------------------------------------------------------------------------
+
+const dmRow = (m) => ({ id: m.id, from_id: m.from_id, to_id: m.to_id, body: m.body, created_at: m.created_at, read_at: m.read_at });
+
+// Mis conversaciones: último mensaje con cada miembro y cuántos me quedan por leer.
+on('GET', '/dm', async ({ db, user }) => {
+  const rows = await all(db,
+    `SELECT t.*, u.display_name, u.avatar_url FROM (
+       SELECT m.*, CASE WHEN m.from_id = ?1 THEN m.to_id ELSE m.from_id END AS other,
+              ROW_NUMBER() OVER (PARTITION BY CASE WHEN m.from_id = ?1 THEN m.to_id ELSE m.from_id END
+                                 ORDER BY m.created_at DESC) AS rn
+       FROM direct_messages m WHERE m.from_id = ?1 OR m.to_id = ?1
+     ) t JOIN users u ON u.id = t.other WHERE t.rn = 1 ORDER BY t.created_at DESC LIMIT 100`, user.id);
+  const unread = Object.fromEntries((await all(db,
+    'SELECT from_id, COUNT(*) AS n FROM direct_messages WHERE to_id = ? AND read_at IS NULL GROUP BY from_id', user.id))
+    .map((r) => [r.from_id, r.n]));
+  return json({
+    threads: rows.map((r) => ({
+      user: { id: r.other, display_name: r.display_name, avatar_url: r.avatar_url },
+      last: dmRow(r), unread: unread[r.other] || 0,
+    })),
+    unread_total: Object.values(unread).reduce((a, b) => a + b, 0),
+  });
+});
+
+// Conversación con un miembro (y la marca como leída).
+on('GET', '/dm/:id', async ({ db, url, params, user }) => {
+  const other = await first(db, 'SELECT * FROM users WHERE id = ?', params.id);
+  if (!other) fail(404, 'Rider no encontrado.');
+  const after = url.searchParams.get('after');
+  const base = `SELECT * FROM direct_messages
+                WHERE ((from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1))`;
+  const rows = after
+    ? await all(db, `${base} AND created_at > ?3 ORDER BY created_at LIMIT 200`, user.id, other.id, after)
+    : (await all(db, `${base} ORDER BY created_at DESC LIMIT 200`, user.id, other.id)).reverse();
+  const res = await run(db, 'UPDATE direct_messages SET read_at = ? WHERE from_id = ? AND to_id = ? AND read_at IS NULL', nowIso(), other.id, user.id);
+  if (res.meta?.changes) await touch(db, `dm:${other.id}`); // el otro ve el «leído»
+  const lastRead = await first(db, 'SELECT MAX(read_at) AS at FROM direct_messages WHERE from_id = ? AND to_id = ?', user.id, other.id);
+  return json({ user: publicUser(other), messages: rows.map(dmRow), read_until: lastRead?.at || null });
+});
+
+on('POST', '/dm/:id', async (args) => {
+  const { request, db, params, user } = args;
+  if (params.id === user.id) fail(400, 'No puedes enviarte mensajes a ti mismo.');
+  const other = await first(db, 'SELECT id FROM users WHERE id = ?', params.id);
+  if (!other) fail(404, 'Rider no encontrado.');
+  const b = await readJson(request);
+  const body = text(b.body, { max: 1000, required: true, label: 'El mensaje' });
+  const recent = await first(db, 'SELECT COUNT(*) AS n FROM direct_messages WHERE from_id = ? AND created_at > ?', user.id, new Date(Date.now() - 60000).toISOString());
+  if (recent.n >= 20) fail(429, 'Frena un poco: demasiados mensajes seguidos.');
+  const id = uuid();
+  const at = nowIso();
+  await run(db, 'INSERT INTO direct_messages (id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?)', id, user.id, other.id, body, at);
+  await touch(db, `dm:${other.id}`);
+  pushLater(args, {
+    onlyUserId: other.id, pref: 'notify_dm',
+    message: { title: `✉️ ${user.display_name}`, body: short(body, 140), tag: `dm-${user.id}`, url: `/#dm-${user.id}` },
+  });
+  return json({ message: dmRow({ id, from_id: user.id, to_id: other.id, body, created_at: at, read_at: null }) }, 201);
+});
+
+// ---------------------------------------------------------------------------
 // NOTIFICACIONES PUSH: suscripción y preferencias
 // ---------------------------------------------------------------------------
 
@@ -791,9 +855,10 @@ async function maintenanceReminders(env) {
 // CAMBIOS (los móviles lo consultan cada poco para saber qué recargar)
 // ---------------------------------------------------------------------------
 
-on('GET', '/changes', async ({ db }) => {
-  const rows = await all(db, 'SELECT topic, at FROM changes');
-  return json({ changes: Object.fromEntries(rows.map((r) => [r.topic, r.at])) });
+on('GET', '/changes', async ({ db, user }) => {
+  // Las marcas de mensajes privados solo se ven las propias.
+  const rows = await all(db, "SELECT topic, at FROM changes WHERE topic NOT LIKE 'dm:%' OR topic = ?", `dm:${user.id}`);
+  return json({ changes: Object.fromEntries(rows.map((r) => [r.topic === `dm:${user.id}` ? 'dm' : r.topic, r.at])) });
 });
 
 // ---------------------------------------------------------------------------
