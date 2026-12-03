@@ -26,7 +26,6 @@ export function initMaintenance(context) {
     await withBusy(e.submitter, async () => {
       const payload = {
         bike_id: $('maintenanceBike').value,
-        owner_id: ctx.user().id,
         kind: $('maintenanceKind').value,
         done_on: $('maintenanceDate').value,
         km: $('maintenanceKm').value ? Number($('maintenanceKm').value) : null,
@@ -34,8 +33,11 @@ export function initMaintenance(context) {
         remind: $('maintenanceRemind').checked,
         notes: $('maintenanceNotes').value.trim() || null,
       };
-      const { error } = await ctx.supabase.from('bike_maintenance').insert(payload);
-      if (error) return message('maintenanceMessage', error.message, true);
+      try {
+        await ctx.api('/maintenance', { method: 'POST', body: payload });
+      } catch (err) {
+        return message('maintenanceMessage', err.message, true);
+      }
       $('maintenanceDialog').close();
       await refresh();
       message('appMessage', `Cambio de ${KINDS[payload.kind].label.toLowerCase()} registrado.${payload.remind ? ` Te avisaremos el ${formatDay(dueDate(payload))}.` : ''}`);
@@ -57,8 +59,11 @@ export function initMaintenance(context) {
     if (btn.dataset.addMaintenance !== undefined) openForm(btn.dataset.addMaintenance, btn.dataset.kind);
     if (btn.dataset.deleteMaintenance) {
       if (!confirm('¿Borrar este registro de mantenimiento?')) return;
-      const { error } = await ctx.supabase.from('bike_maintenance').delete().eq('id', btn.dataset.deleteMaintenance);
-      if (error) return message('appMessage', error.message, true);
+      try {
+        await ctx.api(`/maintenance/${btn.dataset.deleteMaintenance}`, { method: 'DELETE' });
+      } catch (err) {
+        return message('appMessage', err.message, true);
+      }
       await refresh();
     }
   });
@@ -177,9 +182,13 @@ export function maintenanceHtml(bikeId) {
 
 export async function loadMaintenance(bikes) {
   bikesById = new Map(bikes.map((b) => [b.id, b]));
-  const { data, error } = await ctx.supabase.from('bike_maintenance').select('*').eq('owner_id', ctx.user().id);
-  if (error) { message('appMessage', error.message, true); records = []; return; }
-  records = data || [];
+  try {
+    ({ records } = await ctx.api('/maintenance'));
+  } catch (err) {
+    message('appMessage', err.message, true);
+    records = [];
+    return;
+  }
   notifyDue();
 }
 

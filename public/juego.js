@@ -187,14 +187,20 @@ async function gameOver() {
 }
 
 async function saveScore(value) {
-  const { error } = await ctx.supabase.from('game_scores').upsert({ user_id: ctx.user().id, best: value }, { onConflict: 'user_id' });
-  if (!error) loadLeaderboard();
+  try {
+    await ctx.api('/game/score', { method: 'POST', body: { best: value } });
+    loadLeaderboard();
+  } catch { /* el récord queda guardado en el móvil y se reintenta en la próxima partida */ }
 }
 
 export async function loadLeaderboard() {
-  const { data, error } = await ctx.supabase.from('game_scores')
-    .select('user_id, best, profiles(display_name)').order('best', { ascending: false }).limit(10);
-  if (error) { $('gameLeaderboard').innerHTML = '<li class="muted">No se pudo cargar la clasificación.</li>'; return; }
+  let data;
+  try {
+    ({ scores: data } = await ctx.api('/game/leaderboard'));
+  } catch {
+    $('gameLeaderboard').innerHTML = '<li class="muted">No se pudo cargar la clasificación.</li>';
+    return;
+  }
   const mine = (data || []).find((r) => r.user_id === ctx.user().id);
   if (mine && mine.best > best) { best = mine.best; storageSet(bestKey(), String(best)); }
   $('gameBest').textContent = best;

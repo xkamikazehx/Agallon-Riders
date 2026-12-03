@@ -1,0 +1,124 @@
+// Esquema de la base de datos D1 (SQLite). Se aplica solo al arrancar el Worker:
+// todas las sentencias son "IF NOT EXISTS", así que es seguro repetirlo.
+// Para añadir columnas en el futuro, añade un ALTER al final de MIGRATIONS (nunca cambies las anteriores).
+
+export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    display_name TEXT NOT NULL DEFAULT 'Rider',
+    bio TEXT,
+    avatar_url TEXT,
+    birth_date TEXT,
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id)`,
+  `CREATE TABLE IF NOT EXISTS login_attempts (
+    key TEXT NOT NULL,
+    at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS login_attempts_idx ON login_attempts(key, at)`,
+  `CREATE TABLE IF NOT EXISTS images (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    mime TEXT NOT NULL,
+    data BLOB NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS bikes (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    brand TEXT NOT NULL,
+    model TEXT NOT NULL,
+    cc INTEGER,
+    year INTEGER,
+    description TEXT,
+    photo_url TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS bikes_owner_idx ON bikes(owner_id)`,
+  `CREATE TABLE IF NOT EXISTS bike_maintenance (
+    id TEXT PRIMARY KEY,
+    bike_id TEXT NOT NULL REFERENCES bikes(id) ON DELETE CASCADE,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('aceite','rueda_delantera','rueda_trasera')),
+    done_on TEXT NOT NULL,
+    km INTEGER,
+    interval_months INTEGER NOT NULL DEFAULT 12,
+    remind INTEGER NOT NULL DEFAULT 1,
+    notes TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS maintenance_owner_idx ON bike_maintenance(owner_id)`,
+  `CREATE TABLE IF NOT EXISTS routes (
+    id TEXT PRIMARY KEY,
+    created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    starts_at TEXT NOT NULL,
+    location TEXT NOT NULL,
+    destination TEXT,
+    difficulty TEXT NOT NULL DEFAULT 'Media' CHECK (difficulty IN ('Fácil','Media','Alta')),
+    description TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS routes_starts_idx ON routes(starts_at)`,
+  `CREATE TABLE IF NOT EXISTS route_signups (
+    id TEXT PRIMARY KEY,
+    route_id TEXT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    UNIQUE(route_id, user_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS attendance (
+    id TEXT PRIMARY KEY,
+    route_id TEXT NOT NULL REFERENCES routes(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    confirmed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    confirmed_at TEXT NOT NULL,
+    UNIQUE(route_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS attendance_user_idx ON attendance(user_id)`,
+  `CREATE TABLE IF NOT EXISTS notifications (
+    id TEXT PRIMARY KEY,
+    recipient_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    route_id TEXT REFERENCES routes(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS notifications_created_idx ON notifications(created_at)`,
+  `CREATE TABLE IF NOT EXISTS chat_messages (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS chat_created_idx ON chat_messages(created_at)`,
+  `CREATE TABLE IF NOT EXISTS chat_deletions (
+    id TEXT PRIMARY KEY,
+    deleted_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS game_scores (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    best INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  )`,
+  // Marcas de cambios para que los móviles sepan cuándo recargar (sustituye al «tiempo real»).
+  `CREATE TABLE IF NOT EXISTS changes (
+    topic TEXT PRIMARY KEY,
+    at TEXT NOT NULL
+  )`,
+];
+
+// Cambios futuros del esquema: añade aquí sentencias nuevas al final.
+export const MIGRATIONS = [];

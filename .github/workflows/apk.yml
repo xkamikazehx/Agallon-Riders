@@ -1,5 +1,5 @@
 # Genera la APK firmada de AGALLON RIDERS y la deja en la raíz del repositorio
-# como Agallon-Riders.apk, que es el archivo que descarga el botón de la web.
+# como public/Agallon-Riders.apk, que es el archivo que descarga el botón de la web.
 #
 # Cómo usarlo: GitHub > Actions > "Generar APK" > Run workflow.
 #
@@ -89,8 +89,8 @@ jobs:
         run: |
           FP=$(keytool -list -v -keystore android.keystore -alias agallon -storepass "$KS_PASS" \
                | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
-          mkdir -p ../.well-known
-          cat > ../.well-known/assetlinks.json <<EOF
+          mkdir -p ../public/.well-known
+          cat > ../public/.well-known/assetlinks.json <<EOF
           [{
             "relation": ["delegate_permission/common.handle_all_urls"],
             "target": {
@@ -106,11 +106,11 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          cp android/app-release-signed.apk Agallon-Riders.apk
+          cp android/app-release-signed.apk public/Agallon-Riders.apk
           rm -f android/android.keystore
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Agallon-Riders.apk .well-known/assetlinks.json android/twa-manifest.json
+          git add public/Agallon-Riders.apk public/.well-known/assetlinks.json android/twa-manifest.json
           git commit -m "APK $VERSION"
           git push
 
@@ -121,9 +121,9 @@ jobs:
         run: |
           TAG="v$VERSION"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" Agallon-Riders.apk --clobber
+            gh release upload "$TAG" public/Agallon-Riders.apk --clobber
           else
-            gh release create "$TAG" Agallon-Riders.apk \
+            gh release create "$TAG" public/Agallon-Riders.apk \
               --title "AGALLON RIDERS $VERSION" \
               --notes "APK de Android de AGALLON RIDERS, versión $VERSION. Descárgala e instálala en tu móvil Android."
           fi
@@ -131,4 +131,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Agallon-Riders-${{ inputs.version }}
-          path: Agallon-Riders.apk
+          path: public/Agallon-Riders.apk

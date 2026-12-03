@@ -1,4 +1,5 @@
-// Chat interno del club, en tiempo real.
+// Chat interno del club. Con el chat abierto se comprueban mensajes nuevos cada 4 s;
+// con la app en otra pestaña, el aviso de novedades general (cada 20 s) avisa de que hay mensajes.
 import { $, escapeHtml, avatarHtml, withBusy, message, storageGet, storageSet } from './util.js';
 
 const QUICK = [
@@ -12,12 +13,15 @@ const QUICK = [
   '🛞 Ojo, gravilla en la curva',
 ];
 const EMOJI = ['🏍️', '🤘', '🔥', '💨', '🏁', '🛞', '⛽', '🌄', '🛣️', '⚠️', '👍', '😂'];
-const PAGE = 100;
+const KEEP = 200;
+const POLL_MS = 4000;
 
 let ctx = null;
-let channel = null;
 let visible = false;
 let messages = [];
+let lastCheck = null; // hora del servidor de la última consulta (para borrados)
+let pollTimer = null;
+let fetching = false;
 
 export function initChat(context) {
   ctx = context;
@@ -41,10 +45,10 @@ export function initChat(context) {
 
   $('chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const text = $('chatInput').value.trim();
-    if (!text) return;
+    const textValue = $('chatInput').value.trim();
+    if (!textValue) return;
     await withBusy(e.submitter, async () => {
-      if (await send(text)) $('chatInput').value = '';
+      if (await send(textValue)) $('chatInput').value = '';
     });
   });
 
@@ -65,78 +69,107 @@ export function initChat(context) {
   $('chatMessages').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-delete-msg]');
     if (!b || !confirm('¿Borrar este mensaje?')) return;
-    const { error } = await ctx.supabase.from('chat_messages').delete().eq('id', b.dataset.deleteMsg);
-    if (error) message('appMessage', error.message, true);
-    else removeMessage(b.dataset.deleteMsg);
+    try {
+      await ctx.api(`/chat/${b.dataset.deleteMsg}`, { method: 'DELETE' });
+      removeMessage(b.dataset.deleteMsg);
+    } catch (err) {
+      message('appMessage', err.message, true);
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && visible) fetchNew();
   });
 }
 
 async function send(body) {
-  const { data, error } = await ctx.supabase.from('chat_messages')
-    .insert({ user_id: ctx.user().id, body: body.slice(0, 500) })
-    .select('id, body, created_at, user_id, profiles(display_name, avatar_url)').single();
-  if (error) {
-    message('appMessage', error.code === '42501' ? 'Frena un poco: demasiados mensajes seguidos.' : error.message, true);
+  try {
+    const { message: m } = await ctx.api('/chat', { method: 'POST', body: { body: body.slice(0, 500) } });
+    addMessages([m], true);
+    return true;
+  } catch (err) {
+    message('appMessage', err.message, true);
     return false;
   }
-  addMessage(data);
-  return true;
 }
 
 export async function loadChat() {
-  const { data, error } = await ctx.supabase.from('chat_messages')
-    .select('id, body, created_at, user_id, profiles(display_name, avatar_url)')
-    .order('created_at', { ascending: false })
-    .limit(PAGE);
-  if (error) return message('appMessage', error.message, true);
-  messages = (data || []).reverse();
+  try {
+    const data = await ctx.api('/chat');
+    messages = data.messages;
+    lastCheck = data.now;
+  } catch (err) {
+    return message('appMessage', err.message, true);
+  }
   render(true);
   updateUnread();
-  subscribe();
 }
 
-function subscribe() {
-  if (channel) return;
-  channel = ctx.supabase.channel('agallon-chat')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, async ({ new: row }) => {
-      if (messages.some((m) => m.id === row.id)) return;
-      const { data } = await ctx.supabase.from('chat_messages')
-        .select('id, body, created_at, user_id, profiles(display_name, avatar_url)').eq('id', row.id).maybeSingle();
-      if (data) addMessage(data);
-    })
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, ({ old }) => removeMessage(old.id))
-    .subscribe();
+// Trae solo lo nuevo desde el último mensaje (y los borrados).
+async function fetchNew() {
+  if (fetching || !ctx.user()) return;
+  fetching = true;
+  try {
+    const last = messages[messages.length - 1]?.created_at;
+    const qs = new URLSearchParams();
+    if (last) qs.set('after', last);
+    if (lastCheck) qs.set('deleted_after', lastCheck);
+    const data = await ctx.api('/chat?' + qs);
+    lastCheck = data.now;
+    if (!last) { messages = data.messages; render(true); updateUnread(); }
+    else if (data.messages.length) addMessages(data.messages, false);
+    if (data.deleted.length) data.deleted.forEach(removeMessage);
+  } catch { /* se reintenta en la siguiente vuelta */ }
+  finally { fetching = false; }
+}
+
+// Lo llama la app cuando el aviso general de novedades indica que hay chat nuevo.
+export function chatChanged() {
+  if (!visible) fetchNew();
 }
 
 export function stopChat() {
-  if (channel) ctx.supabase.removeChannel(channel);
-  channel = null;
+  clearInterval(pollTimer);
+  pollTimer = null;
   messages = [];
+  lastCheck = null;
+  visible = false;
 }
 
 export function setChatVisible(v) {
   visible = v;
+  clearInterval(pollTimer);
+  pollTimer = null;
   if (v) {
+    fetchNew();
+    pollTimer = setInterval(() => { if (!document.hidden) fetchNew(); }, POLL_MS);
     markRead();
     scrollToEnd();
   }
 }
 
-function addMessage(m) {
-  if (messages.some((x) => x.id === m.id)) return;
-  messages.push(m);
-  if (messages.length > PAGE * 2) messages = messages.slice(-PAGE);
-  render(m.user_id === ctx.user().id);
+function addMessages(list, forceScroll) {
+  let added = false;
+  for (const m of list) {
+    if (messages.some((x) => x.id === m.id)) continue;
+    messages.push(m);
+    added = true;
+  }
+  if (!added) return;
+  messages.sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+  if (messages.length > KEEP) messages = messages.slice(-KEEP);
+  render(forceScroll);
   updateUnread();
 }
 
 function removeMessage(id) {
+  const before = messages.length;
   messages = messages.filter((m) => m.id !== id);
-  render(false);
+  if (messages.length !== before) render(false);
 }
 
-function linkify(text) {
-  return escapeHtml(text).replace(/https:\/\/[^\s<]+/g, (url) => {
+function linkify(textValue) {
+  return escapeHtml(textValue).replace(/https:\/\/[^\s<]+/g, (url) => {
     const label = url.startsWith('https://maps.google.com/') ? 'Ver en el mapa 🗺️' : url;
     return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   });
@@ -198,7 +231,7 @@ function updateUnread() {
     if (last) storageSet(readKey(), last.created_at);
   }
   const seen = storageGet(readKey());
-  const me = ctx.user().id;
+  const me = ctx.user()?.id;
   const n = messages.filter((m) => m.user_id !== me && (!seen || m.created_at > seen)).length;
   document.querySelectorAll('.chat-unread').forEach((el) => {
     el.textContent = n > 99 ? '99+' : n;

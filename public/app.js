@@ -1,25 +1,17 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+import { api, uploadImage } from './api.js';
 import {
-  $, escapeHtml, message, formatDate, toLocalInput, avatarHtml, debounce, withBusy, storageGet, storageSet, mapsUrl,
+  $, escapeHtml, message, formatDate, toLocalInput, avatarHtml, withBusy, storageGet, storageSet, mapsUrl,
 } from './util.js';
 import { initMaintenance, loadMaintenance, maintenanceHtml, dueItems, dueItemsHtml } from './mantenimiento.js';
-import { initChat, loadChat, stopChat, setChatVisible } from './chat.js';
+import { initChat, loadChat, stopChat, setChatVisible, chatChanged } from './chat.js';
 import { initMap, showMap, hideMap, renderRouteList } from './mapa.js';
 import { initGame, onGameShown, pauseGame } from './juego.js';
 
-// La clave publicable puede estar en el frontend SOLO con RLS bien configurado (ver schema.sql).
-// Nunca pongas aquí la service_role key ni contraseñas privadas.
-const SUPABASE_URL = 'https://pjsrskxgbmdriqjujakq.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_ow3uBFjW_5VNuhQi5S7-_A_sZ_gsd1i';
-
-const configured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('PEGA_AQUI') && !SUPABASE_ANON_KEY.includes('PEGA_AQUI');
-const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-
 const RECENT_DAYS = 30; // rutas pasadas que se siguen mostrando para confirmar asistencia
+const POLL_MS = 20000;  // cada cuánto se comprueba si hay novedades
 const TABS = ['inicio', 'garaje', 'rutas', 'mapa', 'chat', 'juego', 'ranking', 'perfil', 'avisos'];
 
-let currentUser = null;
-let profile = null;
+let currentUser = null; // incluye los datos del perfil
 let booting = false;
 let modulesReady = false;
 let editingRouteId = null;
@@ -28,9 +20,9 @@ let currentTab = null;
 let unreadNotices = 0;
 
 const ctx = {
-  supabase,
+  api,
   user: () => currentUser,
-  isAdmin: () => !!profile?.is_admin,
+  isAdmin: () => !!currentUser?.is_admin,
   upcomingRoutes: () => [...routesById.values()].filter((r) => new Date(r.starts_at).getTime() > Date.now()),
   onChange: () => loadBikes(),
 };
@@ -50,8 +42,7 @@ function updateDownloadSection() {
   $('downloadSection').classList.toggle('hidden', !!currentUser || isInstalledApp());
 }
 
-function showApp(user) {
-  currentUser = user;
+function showApp() {
   document.body.classList.add('signed-in');
   $('authView').classList.add('hidden');
   $('appView').classList.remove('hidden');
@@ -62,7 +53,6 @@ function showApp(user) {
 
 function showAuth() {
   currentUser = null;
-  profile = null;
   document.body.classList.remove('signed-in');
   $('appView').classList.add('hidden');
   $('authView').classList.remove('hidden');
@@ -96,6 +86,7 @@ function setTab(tab, { replace = false } = {}) {
   if (tab === 'mapa') showMap();
   if (tab === 'juego') onGameShown();
   if (tab === 'avisos') markNotificationsRead();
+  if (tab === 'perfil' && isAdmin()) loadAdminUsers();
   if (tab === 'chat') requestAnimationFrame(() => $('chatInput').focus({ preventScroll: true }));
   window.scrollTo({ top: 0 });
 }
@@ -114,7 +105,9 @@ document.addEventListener('click', (e) => {
 function openDialog(id) { const d = $(id); if (!d.open) d.showModal(); }
 function closeDialog(id) { const d = $(id); if (d.open) d.close(); }
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeDialog(b.dataset.close)));
-document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
+  if (e.target === d && !d.dataset.locked) d.close();
+}));
 
 updateDownloadSection();
 
@@ -122,83 +115,101 @@ updateDownloadSection();
 // AUTENTICACIÓN
 // ---------------------------------------------------------------------------
 
-if (!configured) message('authMessage', 'Para empezar, crea el proyecto Supabase y pega la URL y la clave publicable en app.js.', true);
-
-function appUrl() { return location.origin + location.pathname; }
-
-function translateAuthError(error) {
-  const m = (error?.message || '').toLowerCase();
-  if (m.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
-  if (m.includes('email not confirmed')) return 'Tienes que confirmar tu correo antes de entrar. Revisa tu bandeja de entrada.';
-  if (m.includes('already registered')) return 'Ya existe una cuenta con ese correo. Prueba a entrar o a recuperar la contraseña.';
-  if (m.includes('rate limit') || m.includes('security purposes')) return 'Demasiados intentos. Espera un momento y vuelve a probar.';
-  if (m.includes('password')) return 'La contraseña no es válida: usa al menos 6 caracteres.';
-  return error?.message || 'Ha ocurrido un error.';
-}
-
 $('authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!supabase) return message('authMessage', 'Falta configurar Supabase. Consulta LEEME.md.', true);
   await withBusy(e.submitter, async () => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
-    if (error) return message('authMessage', translateAuthError(error), true);
-    await boot(data.user);
+    try {
+      const { user } = await api('/auth/login', { method: 'POST', body: { email: $('email').value.trim(), password: $('password').value } });
+      $('password').value = '';
+      await boot(user);
+    } catch (err) {
+      message('authMessage', err.message, true);
+    }
   });
 });
 
 $('signupBtn').addEventListener('click', async (e) => {
-  if (!supabase) return message('authMessage', 'Falta configurar Supabase. Consulta LEEME.md.', true);
   const email = $('email').value.trim();
   const password = $('password').value;
   if (!email || password.length < 6) return message('authMessage', 'Introduce un correo y una contraseña de al menos 6 caracteres.', true);
   await withBusy(e.currentTarget, async () => {
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: appUrl() } });
-    if (error) return message('authMessage', translateAuthError(error), true);
-    if (data.session) await boot(data.user);
-    else message('authMessage', 'Cuenta creada. Revisa tu correo para confirmar el registro.');
+    try {
+      const { user } = await api('/auth/register', { method: 'POST', body: { email, password } });
+      $('password').value = '';
+      await boot(user);
+      message('appMessage', user.is_admin
+        ? '¡Bienvenido! Eres el primer miembro, así que eres administrador del club.'
+        : '¡Bienvenido al club! Completa tu perfil y mete tu moto en el garaje.');
+    } catch (err) {
+      message('authMessage', err.message, true);
+    }
   });
 });
 
-$('forgotBtn').addEventListener('click', async (e) => {
-  if (!supabase) return;
-  const email = $('email').value.trim();
-  if (!email) return message('authMessage', 'Escribe tu correo arriba y vuelve a pulsar «He olvidado mi contraseña».', true);
-  await withBusy(e.currentTarget, async () => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: appUrl() });
-    if (error) return message('authMessage', translateAuthError(error), true);
-    message('authMessage', 'Te hemos enviado un correo con un enlace para crear una contraseña nueva.');
-  });
+$('forgotBtn').addEventListener('click', () => {
+  message('authMessage', 'Pide a un administrador del club que te genere una contraseña temporal desde la app. Al entrar con ella podrás elegir una nueva.');
 });
 
-$('newPasswordForm').addEventListener('submit', async (e) => {
+// Cambiar contraseña (obligatorio si un admin te dio una temporal).
+function openPasswordDialog(forced) {
+  $('passwordForm').reset();
+  message('passwordMessage', '');
+  $('passwordTitle').textContent = forced ? 'Elige tu nueva contraseña' : 'Cambiar contraseña';
+  $('passwordIntro').textContent = forced
+    ? 'Has entrado con una contraseña temporal. Escribe la temporal y elige una nueva para seguir.'
+    : 'Escribe tu contraseña actual y la nueva.';
+  $('passwordCancel').classList.toggle('hidden', forced);
+  if (forced) $('passwordDialog').dataset.locked = '1'; else delete $('passwordDialog').dataset.locked;
+  openDialog('passwordDialog');
+}
+$('passwordDialog').addEventListener('cancel', (e) => { if ($('passwordDialog').dataset.locked) e.preventDefault(); });
+$('changePasswordBtn').addEventListener('click', () => openPasswordDialog(false));
+
+$('passwordForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const password = $('newPassword').value;
-  if (password.length < 6) return message('newPasswordMessage', 'La contraseña debe tener al menos 6 caracteres.', true);
+  if ($('newPassword').value !== $('newPassword2').value) return message('passwordMessage', 'Las dos contraseñas nuevas no coinciden.', true);
   await withBusy(e.submitter, async () => {
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) return message('newPasswordMessage', translateAuthError(error), true);
-    closeDialog('newPasswordDialog');
-    e.target.reset();
-    message('appMessage', 'Contraseña actualizada.');
+    try {
+      await api('/auth/password', { method: 'POST', body: { current: $('currentPassword').value, password: $('newPassword').value } });
+      currentUser.must_change_password = false;
+      delete $('passwordDialog').dataset.locked;
+      closeDialog('passwordDialog');
+      message('appMessage', 'Contraseña actualizada.');
+    } catch (err) {
+      message('passwordMessage', err.message, true);
+    }
   });
 });
 
 $('logoutBtn').addEventListener('click', async () => {
   if (!confirm('¿Cerrar sesión?')) return;
-  if (supabase) await supabase.auth.signOut();
-  stopRealtime();
-  stopChat();
+  await api('/auth/logout', { method: 'POST' }).catch(() => {});
+  stopAll();
   showAuth();
 });
+
+window.addEventListener('sesion-caducada', () => {
+  if (!currentUser) return;
+  stopAll();
+  showAuth();
+  message('authMessage', 'Tu sesión ha caducado. Vuelve a entrar.', true);
+});
+
+function stopAll() {
+  stopPolling();
+  stopChat();
+  currentUser = null;
+}
 
 // ---------------------------------------------------------------------------
 // ARRANQUE
 // ---------------------------------------------------------------------------
 
 async function boot(user) {
-  if (booting || currentUser?.id === user.id) return;
+  if (booting) return;
   booting = true;
   try {
+    currentUser = user;
     if (!modulesReady) {
       initMaintenance(ctx);
       initChat(ctx);
@@ -206,25 +217,67 @@ async function boot(user) {
       initGame(ctx);
       modulesReady = true;
     }
-    showApp(user);
+    showApp();
     message('authMessage', '');
-    await loadProfile();
+    renderProfile();
     await Promise.all([loadRoutes(), loadBikes(), loadNotifications(), loadRanking(), loadChat()]);
-    startRealtime();
+    startPolling();
+    if (user.must_change_password) openPasswordDialog(true);
   } finally {
     booting = false;
   }
 }
+
+// Al abrir la app: ¿hay sesión guardada?
+(async () => {
+  try {
+    const { user } = await api('/me');
+    if (user) await boot(user);
+  } catch {
+    /* sin conexión: se queda en la pantalla de entrada */
+  }
+})();
+
+// ---------------------------------------------------------------------------
+// NOVEDADES (cada 20 s, solo con la app visible)
+// ---------------------------------------------------------------------------
+
+let pollTimer = null;
+let lastChanges = null;
+
+async function checkChanges() {
+  if (!currentUser || document.hidden) return;
+  try {
+    const { changes } = await api('/changes');
+    if (lastChanges) {
+      const changed = (k) => changes[k] && changes[k] !== lastChanges[k];
+      if (changed('routes')) loadRoutes();
+      if (changed('members')) loadRanking();
+      if (changed('notifications')) loadNotifications();
+      if (changed('chat')) chatChanged();
+    }
+    lastChanges = changes;
+  } catch { /* se reintenta en la siguiente vuelta */ }
+}
+
+function startPolling() {
+  stopPolling();
+  lastChanges = null;
+  checkChanges();
+  pollTimer = setInterval(checkChanges, POLL_MS);
+}
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkChanges(); });
 
 // ---------------------------------------------------------------------------
 // INICIO
 // ---------------------------------------------------------------------------
 
 function renderHome() {
-  if (!currentUser || !profile) return;
-  const name = profile.display_name || 'rider';
+  if (!currentUser) return;
+  const name = currentUser.display_name || 'rider';
   $('homeUser').innerHTML = `
-    ${avatarHtml(profile.avatar_url, name, 'large')}
+    ${avatarHtml(currentUser.avatar_url, name, 'large')}
     <div class="home-user-text">
       <p class="eyebrow">PANEL DEL RIDER ${isAdmin() ? '<span class="pill">Admin</span>' : ''}</p>
       <h1>Hola, ${escapeHtml(name)}.</h1>
@@ -233,16 +286,14 @@ function renderHome() {
     <button class="score-card" data-go="ranking" aria-label="Ver ranking">
       <span>MI RANKING</span><strong>${myPoints()}</strong><small>rutas completadas</small>
     </button>`;
-  $('meBtn').innerHTML = avatarHtml(profile.avatar_url, name);
+  $('meBtn').innerHTML = avatarHtml(currentUser.avatar_url, name);
 
-  // Avisos de mantenimiento
   const due = dueItemsHtml();
   $('homeAlerts').classList.toggle('hidden', !due);
   $('homeAlertsList').innerHTML = due;
   $('avisosMaintenance').classList.toggle('hidden', !due);
   $('avisosMaintenanceList').innerHTML = due;
 
-  // Próxima ruta
   const next = ctx.upcomingRoutes()[0];
   $('homeNextRoute').innerHTML = next ? `
     <p class="eyebrow">PRÓXIMA RUTA</p>
@@ -276,52 +327,15 @@ function updateBadges() {
 // PERFIL
 // ---------------------------------------------------------------------------
 
-async function loadProfile() {
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
-  if (error) return message('appMessage', error.message, true);
-  profile = data;
-  if (!profile) {
-    const { data: created, error: createError } = await supabase.from('profiles')
-      .insert({ id: currentUser.id, display_name: currentUser.email?.split('@')[0]?.slice(0, 80) || 'Rider' })
-      .select().single();
-    if (createError) return message('appMessage', 'No se pudo crear el perfil: ' + createError.message, true);
-    profile = created;
-  }
-  const { data: priv } = await supabase.from('profile_private').select('birth_date').eq('id', currentUser.id).maybeSingle();
-  renderProfile(priv?.birth_date);
-}
-
-function renderProfile(birthDate) {
-  $('profileName').value = profile.display_name || '';
-  $('profileBio').value = profile.bio || '';
-  if (birthDate !== undefined) $('profileBirth').value = birthDate || '';
-  $('profileAvatar').innerHTML = avatarHtml(profile.avatar_url, profile.display_name, 'large');
+function renderProfile() {
+  $('profileName').value = currentUser.display_name || '';
+  $('profileBio').value = currentUser.bio || '';
+  $('profileBirth').value = currentUser.birth_date || '';
+  $('profileAvatar').innerHTML = avatarHtml(currentUser.avatar_url, currentUser.display_name, 'large');
   $('profileEmail').textContent = currentUser.email || '';
   $('adminNoticeForm').classList.toggle('hidden', !isAdmin());
+  $('adminPanel').classList.toggle('hidden', !isAdmin());
   renderHome();
-}
-
-// Extrae la ruta interna de una URL pública de Storage para poder borrar el archivo.
-function storagePath(url, bucket) {
-  const marker = `/storage/v1/object/public/${bucket}/`;
-  const i = url ? url.indexOf(marker) : -1;
-  return i === -1 ? null : decodeURIComponent(url.slice(i + marker.length).split('?')[0]);
-}
-
-async function removeImage(url, bucket) {
-  const path = storagePath(url, bucket);
-  if (path && path.startsWith(currentUser.id + '/')) await supabase.storage.from(bucket).remove([path]);
-}
-
-async function uploadImage(file, bucket) {
-  if (!file) return null;
-  if (file.size > 5 * 1024 * 1024) throw new Error('La imagen no puede superar 5 MB.');
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('La imagen debe ser JPG, PNG o WEBP.');
-  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[file.type];
-  const path = `${currentUser.id}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type });
-  if (error) throw error;
-  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
 $('profileForm').addEventListener('submit', async (e) => {
@@ -329,16 +343,14 @@ $('profileForm').addEventListener('submit', async (e) => {
   await withBusy(e.submitter, async () => {
     try {
       const file = $('profilePhoto').files[0];
-      const oldAvatar = profile?.avatar_url;
-      const avatar_url = file ? await uploadImage(file, 'profile-photos') : oldAvatar;
-      const payload = { display_name: $('profileName').value.trim(), bio: $('profileBio').value.trim() || null, avatar_url };
-      const { data, error } = await supabase.from('profiles').update(payload).eq('id', currentUser.id).select().single();
-      if (error) throw error;
-      const { error: privError } = await supabase.from('profile_private')
-        .upsert({ id: currentUser.id, birth_date: $('profileBirth').value || null });
-      if (privError) throw privError;
-      if (file && oldAvatar && oldAvatar !== avatar_url) await removeImage(oldAvatar, 'profile-photos');
-      profile = data;
+      const body = {
+        display_name: $('profileName').value.trim(),
+        bio: $('profileBio').value.trim(),
+        birth_date: $('profileBirth').value || null,
+      };
+      if (file) body.avatar_url = await uploadImage(file, 512);
+      const { user } = await api('/me', { method: 'PATCH', body });
+      currentUser = user;
       $('profilePhoto').value = '';
       renderProfile();
       loadRanking();
@@ -347,6 +359,67 @@ $('profileForm').addEventListener('submit', async (e) => {
       message('appMessage', err.message, true);
     }
   });
+});
+
+// Panel de administración: miembros, contraseñas temporales y administradores.
+async function loadAdminUsers() {
+  try {
+    const { users } = await api('/admin/users');
+    $('adminUsers').innerHTML = users.map((u) => `<li>
+      ${avatarHtml(u.avatar_url, u.display_name)}
+      <span class="admin-user"><b>${escapeHtml(u.display_name)}</b>${u.is_admin ? ' <span class="pill">Admin</span>' : ''}<br><small class="muted">${escapeHtml(u.email)}</small></span>
+      ${u.id === currentUser.id ? '<small class="muted">Tú</small>' : `
+        <button class="ghost small" data-temp-password="${u.id}" data-name="${escapeHtml(u.display_name)}">🔑 Contraseña temporal</button>
+        <button class="ghost small" data-toggle-admin="${u.id}" data-admin="${u.is_admin ? 1 : 0}">${u.is_admin ? 'Quitar admin' : 'Hacer admin'}</button>`}
+    </li>`).join('');
+  } catch (err) {
+    $('adminUsers').innerHTML = `<li class="muted">${escapeHtml(err.message)}</li>`;
+  }
+}
+
+$('adminUsers').addEventListener('click', async (e) => {
+  const temp = e.target.closest('[data-temp-password]');
+  const toggle = e.target.closest('[data-toggle-admin]');
+  try {
+    if (temp) {
+      if (!confirm(`¿Generar una contraseña temporal para ${temp.dataset.name}? Su contraseña actual dejará de funcionar.`)) return;
+      const { password } = await api(`/admin/users/${temp.dataset.tempPassword}/temp-password`, { method: 'POST' });
+      $('tempPasswordName').textContent = temp.dataset.name;
+      $('tempPasswordValue').textContent = password;
+      openDialog('tempPasswordDialog');
+    }
+    if (toggle) {
+      const makeAdmin = toggle.dataset.admin !== '1';
+      if (!confirm(makeAdmin ? '¿Dar permisos de administrador a este rider?' : '¿Quitarle los permisos de administrador?')) return;
+      await api(`/admin/users/${toggle.dataset.toggleAdmin}/admin`, { method: 'POST', body: { is_admin: makeAdmin } });
+      loadAdminUsers();
+      loadRanking();
+    }
+  } catch (err) {
+    message('appMessage', err.message, true);
+  }
+});
+
+$('importBtn').addEventListener('click', async (e) => {
+  const file = $('importFile').files[0];
+  if (!file) return message('appMessage', 'Elige primero el archivo agallon-export.json.', true);
+  await withBusy(e.currentTarget, async () => {
+    try {
+      const raw = await file.text();
+      const { resumen } = await api('/admin/import', { method: 'POST', raw, contentType: 'application/json' });
+      message('appMessage', `Importado: ${resumen}.`);
+      await Promise.all([loadAdminUsers(), loadRoutes(), loadRanking(), loadNotifications()]);
+    } catch (err) {
+      message('appMessage', err.message, true);
+    }
+  });
+});
+
+$('copyTempPassword').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('tempPasswordValue').textContent);
+    message('appMessage', 'Contraseña copiada.');
+  } catch { /* el usuario puede copiarla a mano */ }
 });
 
 // ---------------------------------------------------------------------------
@@ -363,18 +436,18 @@ $('bikeForm').addEventListener('submit', async (e) => {
   await withBusy(e.submitter, async () => {
     try {
       const file = $('bikePhoto').files[0];
-      const photo_url = file ? await uploadImage(file, 'bike-photos') : null;
-      const payload = {
-        owner_id: currentUser.id,
-        brand: $('bikeBrand').value.trim(),
-        model: $('bikeModel').value.trim(),
-        cc: $('bikeCc').value ? Number($('bikeCc').value) : null,
-        year: $('bikeYear').value ? Number($('bikeYear').value) : null,
-        description: $('bikeDescription').value.trim() || null,
-        photo_url,
-      };
-      const { error } = await supabase.from('bikes').insert(payload);
-      if (error) throw error;
+      const photo_url = file ? await uploadImage(file) : null;
+      await api('/bikes', {
+        method: 'POST',
+        body: {
+          brand: $('bikeBrand').value.trim(),
+          model: $('bikeModel').value.trim(),
+          cc: $('bikeCc').value || null,
+          year: $('bikeYear').value || null,
+          description: $('bikeDescription').value.trim(),
+          photo_url,
+        },
+      });
       e.target.reset();
       e.target.classList.add('hidden');
       await loadBikes();
@@ -398,10 +471,13 @@ function bikeCardHtml(b, own) {
 
 let myBikes = [];
 async function loadBikes() {
-  const { data, error } = await supabase.from('bikes').select('*').eq('owner_id', currentUser.id).order('created_at', { ascending: false });
-  if (error) return message('appMessage', error.message, true);
-  myBikes = data || [];
-  await loadMaintenance(myBikes);
+  try {
+    const { bikes } = await api('/bikes');
+    myBikes = bikes;
+    await loadMaintenance(myBikes);
+  } catch (err) {
+    return message('appMessage', err.message, true);
+  }
   $('bikesList').innerHTML = myBikes.map((b) => bikeCardHtml(b, true)).join('')
     || '<div class="panel muted empty">Tu garaje está vacío. Pulsa «+ Añadir moto» para meter la primera.</div>';
   if (!myBikes.length) $('bikeForm').classList.remove('hidden');
@@ -411,11 +487,12 @@ async function loadBikes() {
 $('bikesList').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-delete-bike]');
   if (!btn || !confirm('¿Eliminar esta moto y todo su historial de mantenimiento?')) return;
-  const bike = myBikes.find((b) => b.id === btn.dataset.deleteBike);
-  const { error } = await supabase.from('bikes').delete().eq('id', bike.id);
-  if (error) return message('appMessage', error.message, true);
-  if (bike.photo_url) await removeImage(bike.photo_url, 'bike-photos');
-  await loadBikes();
+  try {
+    await api(`/bikes/${btn.dataset.deleteBike}`, { method: 'DELETE' });
+    await loadBikes();
+  } catch (err) {
+    message('appMessage', err.message, true);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -455,19 +532,17 @@ $('routeForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   await withBusy(e.submitter, async () => {
     try {
-      const payload = {
+      const body = {
         title: $('routeTitle').value.trim(),
         starts_at: new Date($('routeDate').value).toISOString(),
         location: $('routeLocation').value.trim(),
-        destination: $('routeDestination').value.trim() || null,
+        destination: $('routeDestination').value.trim(),
         difficulty: $('routeDifficulty').value,
-        description: $('routeDescription').value.trim() || null,
+        description: $('routeDescription').value.trim(),
       };
-      const { error } = editingRouteId
-        ? await supabase.from('routes').update(payload).eq('id', editingRouteId)
-        : await supabase.from('routes').insert({ ...payload, created_by: currentUser.id });
-      if (error) throw error;
       const wasEditing = !!editingRouteId;
+      if (wasEditing) await api(`/routes/${editingRouteId}`, { method: 'PATCH', body });
+      else await api('/routes', { method: 'POST', body });
       closeDialog('routeDialog');
       resetRouteForm();
       await Promise.all([loadRoutes(), loadNotifications()]);
@@ -481,10 +556,13 @@ $('routeForm').addEventListener('submit', async (e) => {
 async function deleteRoute(id) {
   const r = routesById.get(id);
   if (!r || !confirm(`¿Borrar la ruta «${r.title}»? También se borrarán sus inscripciones y los puntos que haya dado.`)) return;
-  const { error } = await supabase.from('routes').delete().eq('id', id);
-  if (error) return message('appMessage', error.message, true);
-  await Promise.all([loadRoutes(), loadRanking(), loadNotifications()]);
-  message('appMessage', 'Ruta borrada.');
+  try {
+    await api(`/routes/${id}`, { method: 'DELETE' });
+    await Promise.all([loadRoutes(), loadRanking(), loadNotifications()]);
+    message('appMessage', 'Ruta borrada.');
+  } catch (err) {
+    message('appMessage', err.message, true);
+  }
 }
 
 function routeCardHtml(r) {
@@ -523,14 +601,12 @@ function routeCardHtml(r) {
 }
 
 async function loadRoutes() {
-  const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString();
-  const { data, error } = await supabase.from('routes')
-    .select('*, profiles:created_by(display_name), route_signups(user_id), attendance(user_id)')
-    .gte('starts_at', since)
-    .order('starts_at');
-  if (error) return message('appMessage', error.message, true);
-
-  const all = data || [];
+  let all;
+  try {
+    ({ routes: all } = await api(`/routes?days=${RECENT_DAYS}`));
+  } catch (err) {
+    return message('appMessage', err.message, true);
+  }
   routesById = new Map(all.map((r) => [r.id, r]));
   const now = Date.now();
   const upcoming = all.filter((r) => new Date(r.starts_at).getTime() > now);
@@ -560,12 +636,13 @@ async function toggleSignup(routeId, btn) {
   await withBusy(btn, async () => {
     const r = routesById.get(routeId);
     const signed = (r?.route_signups || []).some((s) => s.user_id === currentUser.id);
-    const { error } = signed
-      ? await supabase.from('route_signups').delete().eq('route_id', routeId).eq('user_id', currentUser.id)
-      : await supabase.from('route_signups').insert({ route_id: routeId, user_id: currentUser.id });
-    if (error) return message('appMessage', error.code === '42501' ? 'Esta ruta ya ha empezado.' : error.message, true);
-    await loadRoutes();
-    message('appMessage', signed ? 'Inscripción cancelada.' : '¡Ya estás apuntado a la ruta!');
+    try {
+      await api(`/routes/${routeId}/signup`, { method: signed ? 'DELETE' : 'POST' });
+      await loadRoutes();
+      message('appMessage', signed ? 'Inscripción cancelada.' : '¡Ya estás apuntado a la ruta!');
+    } catch (err) {
+      message('appMessage', err.message, true);
+    }
   });
 }
 
@@ -584,18 +661,18 @@ async function openAttendance(routeId) {
   message('attendanceMessage', '');
   openDialog('attendanceDialog');
 
-  const [{ data: signups, error }, { data: attended, error: attError }] = await Promise.all([
-    supabase.from('route_signups').select('user_id, profiles(display_name, avatar_url)').eq('route_id', routeId),
-    supabase.from('attendance').select('user_id').eq('route_id', routeId),
-  ]);
-  if (error || attError) return message('attendanceMessage', (error || attError).message, true);
-
-  attendanceInitial = new Set((attended || []).map((a) => a.user_id));
-  if (!signups?.length) {
+  let data;
+  try {
+    data = await api(`/routes/${routeId}/attendance`);
+  } catch (err) {
+    return message('attendanceMessage', err.message, true);
+  }
+  attendanceInitial = new Set(data.attended);
+  if (!data.signups.length) {
     $('attendanceList').innerHTML = '<p class="muted">Nadie se apuntó a esta ruta.</p>';
     return;
   }
-  $('attendanceList').innerHTML = signups.map((s) => {
+  $('attendanceList').innerHTML = data.signups.map((s) => {
     const self = s.user_id === currentUser.id && !isAdmin();
     const name = s.profiles?.display_name || 'Rider';
     return `<label class="check-row${self ? ' disabled' : ''}">
@@ -609,25 +686,21 @@ async function openAttendance(routeId) {
 $('attendanceForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const boxes = [...$('attendanceList').querySelectorAll('input[type=checkbox]:not(:disabled)')];
-  const toAdd = boxes.filter((b) => b.checked && !attendanceInitial.has(b.value)).map((b) => b.value);
-  const toRemove = boxes.filter((b) => !b.checked && attendanceInitial.has(b.value)).map((b) => b.value);
-  if (!toAdd.length && !toRemove.length) return closeDialog('attendanceDialog');
+  const add = boxes.filter((b) => b.checked && !attendanceInitial.has(b.value)).map((b) => b.value);
+  const remove = boxes.filter((b) => !b.checked && attendanceInitial.has(b.value)).map((b) => b.value);
+  if (!add.length && !remove.length) return closeDialog('attendanceDialog');
 
   await withBusy(e.submitter, async () => {
-    if (toAdd.length) {
-      const rows = toAdd.map((user_id) => ({ route_id: attendanceRouteId, user_id, confirmed_by: currentUser.id }));
-      const { error } = await supabase.from('attendance').insert(rows);
-      if (error) return message('attendanceMessage', error.message, true);
-    }
-    if (toRemove.length) {
-      const { error } = await supabase.from('attendance').delete().eq('route_id', attendanceRouteId).in('user_id', toRemove);
-      if (error) return message('attendanceMessage', error.message, true);
+    try {
+      await api(`/routes/${attendanceRouteId}/attendance`, { method: 'PUT', body: { add, remove } });
+    } catch (err) {
+      return message('attendanceMessage', err.message, true);
     }
     closeDialog('attendanceDialog');
     await Promise.all([loadRanking(), loadRoutes()]);
     const parts = [];
-    if (toAdd.length) parts.push(`${toAdd.length} ${toAdd.length === 1 ? 'asistencia confirmada' : 'asistencias confirmadas'}`);
-    if (toRemove.length) parts.push(`${toRemove.length} ${toRemove.length === 1 ? 'retirada' : 'retiradas'}`);
+    if (add.length) parts.push(`${add.length} ${add.length === 1 ? 'asistencia confirmada' : 'asistencias confirmadas'}`);
+    if (remove.length) parts.push(`${remove.length} ${remove.length === 1 ? 'retirada' : 'retiradas'}`);
     message('appMessage', parts.join(' y ') + '.');
   });
 });
@@ -642,54 +715,44 @@ const myPoints = () => pointsByUser[currentUser?.id] || 0;
 async function loadRanking() {
   const rankingElement = $('rankingList');
   if (!rankingElement.children.length) rankingElement.innerHTML = '<p class="muted">Cargando clasificación…</p>';
+  let members;
   try {
-    const [{ data: members, error: membersError }, { data: attendance, error: attendanceError }] = await Promise.all([
-      supabase.from('profiles').select('id, display_name, avatar_url'),
-      supabase.from('attendance').select('user_id'),
-    ]);
-    if (membersError) throw membersError;
-    if (attendanceError) throw attendanceError;
-
-    pointsByUser = {};
-    for (const record of attendance || []) pointsByUser[record.user_id] = (pointsByUser[record.user_id] || 0) + 1;
-
-    const list = (members || []).map((m) => ({ id: m.id, name: m.display_name || 'Rider', avatar: m.avatar_url, points: pointsByUser[m.id] || 0 }));
-    list.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'es'));
-
-    // Empates: misma posición para los mismos puntos.
-    let position = 0;
-    let lastPoints = null;
-    rankingElement.innerHTML = list.map((rider, index) => {
-      if (rider.points !== lastPoints) { position = index + 1; lastPoints = rider.points; }
-      const medal = rider.points > 0 ? ({ 1: '🥇', 2: '🥈', 3: '🥉' }[position] || '') : '';
-      return `<button class="ranking-row${rider.id === currentUser.id ? ' me' : ''}" data-rider="${rider.id}">
-        <span class="rank-number">${medal || position}</span>
-        ${avatarHtml(rider.avatar, rider.name)}
-        <span class="rank-name">${escapeHtml(rider.name)}${rider.id === currentUser.id ? ' <span class="pill">Tú</span>' : ''}</span>
-        <span class="rank-points">${rider.points} ${rider.points === 1 ? 'punto' : 'puntos'}</span>
-      </button>`;
-    }).join('') || '<p class="muted">Todavía no hay integrantes registrados.</p>';
-    renderHome();
-  } catch (error) {
+    ({ members } = await api('/members'));
+  } catch (err) {
     rankingElement.innerHTML = '<p class="muted">No se pudo cargar el ranking.</p>';
-    message('appMessage', error.message, true);
+    return message('appMessage', err.message, true);
   }
+  pointsByUser = Object.fromEntries(members.map((m) => [m.id, m.points]));
+  const me = members.find((m) => m.id === currentUser.id);
+  if (me) Object.assign(currentUser, { is_admin: me.is_admin });
+
+  let position = 0;
+  let lastPoints = null;
+  rankingElement.innerHTML = members.map((rider, index) => {
+    if (rider.points !== lastPoints) { position = index + 1; lastPoints = rider.points; }
+    const medal = rider.points > 0 ? ({ 1: '🥇', 2: '🥈', 3: '🥉' }[position] || '') : '';
+    const name = rider.display_name || 'Rider';
+    return `<button class="ranking-row${rider.id === currentUser.id ? ' me' : ''}" data-rider="${rider.id}">
+      <span class="rank-number">${medal || position}</span>
+      ${avatarHtml(rider.avatar_url, name)}
+      <span class="rank-name">${escapeHtml(name)}${rider.id === currentUser.id ? ' <span class="pill">Tú</span>' : ''}</span>
+      <span class="rank-points">${rider.points} ${rider.points === 1 ? 'punto' : 'puntos'}</span>
+    </button>`;
+  }).join('') || '<p class="muted">Todavía no hay integrantes registrados.</p>';
+  renderHome();
 }
 
 async function openRider(id) {
   $('riderBody').innerHTML = '<p class="muted">Cargando…</p>';
   openDialog('riderDialog');
-  const [{ data: rider, error }, { data: bikes }, { count: routesCount }] = await Promise.all([
-    supabase.from('profiles').select('id, display_name, bio, avatar_url, is_admin, created_at').eq('id', id).maybeSingle(),
-    supabase.from('bikes').select('*').eq('owner_id', id).order('created_at', { ascending: false }),
-    supabase.from('routes').select('id', { count: 'exact', head: true }).eq('created_by', id),
-  ]);
-  if (error || !rider) {
+  let data;
+  try {
+    data = await api(`/members/${id}`);
+  } catch {
     $('riderBody').innerHTML = '<p class="muted">No se pudo cargar este perfil.</p>';
     return;
   }
-  const points = pointsByUser[id] || 0;
-  const nBikes = (bikes || []).length;
+  const { member: rider, bikes, points, routes_organized: organized } = data;
   $('riderBody').innerHTML = `
     <div class="rider-head">
       ${avatarHtml(rider.avatar_url, rider.display_name, 'large')}
@@ -700,12 +763,12 @@ async function openRider(id) {
     </div>
     <div class="stats">
       <div><strong>${points}</strong><span>${points === 1 ? 'ruta completada' : 'rutas completadas'}</span></div>
-      <div><strong>${routesCount || 0}</strong><span>${routesCount === 1 ? 'ruta organizada' : 'rutas organizadas'}</span></div>
-      <div><strong>${nBikes}</strong><span>${nBikes === 1 ? 'moto' : 'motos'}</span></div>
+      <div><strong>${organized}</strong><span>${organized === 1 ? 'ruta organizada' : 'rutas organizadas'}</span></div>
+      <div><strong>${bikes.length}</strong><span>${bikes.length === 1 ? 'moto' : 'motos'}</span></div>
     </div>
     ${rider.bio ? `<p>${escapeHtml(rider.bio)}</p>` : ''}
     <h3>Garaje</h3>
-    <div class="card-grid">${(bikes || []).map((b) => bikeCardHtml(b, false)).join('') || '<p class="muted">Sin motos en el garaje.</p>'}</div>`;
+    <div class="card-grid">${bikes.map((b) => bikeCardHtml(b, false)).join('') || '<p class="muted">Sin motos en el garaje.</p>'}</div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -716,14 +779,12 @@ let latestNotificationAt = null;
 const seenKey = () => `agallon_avisos_vistos_${currentUser?.id}`;
 
 async function loadNotifications() {
-  const { data, error } = await supabase.from('notifications')
-    .select('id, title, body, created_at, route_id, created_by')
-    .or(`recipient_id.is.null,recipient_id.eq.${currentUser.id}`)
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error) return message('appMessage', error.message, true);
-
-  const list = data || [];
+  let list;
+  try {
+    ({ notifications: list } = await api('/notifications'));
+  } catch (err) {
+    return message('appMessage', err.message, true);
+  }
   const seen = storageGet(seenKey());
   latestNotificationAt = list[0]?.created_at || null;
   unreadNotices = list.filter((n) => !seen || n.created_at > seen).length;
@@ -749,68 +810,23 @@ function markNotificationsRead() {
 $('adminNoticeForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   await withBusy(e.submitter, async () => {
-    const { error } = await supabase.from('notifications').insert({
-      recipient_id: null,
-      created_by: currentUser.id,
-      title: $('noticeTitle').value.trim(),
-      body: $('noticeBody').value.trim() || null,
-    });
-    if (error) return message('appMessage', error.message, true);
-    e.target.reset();
-    await loadNotifications();
-    message('appMessage', 'Aviso publicado para todo el club.');
+    try {
+      await api('/notifications', { method: 'POST', body: { title: $('noticeTitle').value.trim(), body: $('noticeBody').value.trim() } });
+      e.target.reset();
+      await loadNotifications();
+      message('appMessage', 'Aviso publicado para todo el club.');
+    } catch (err) {
+      message('appMessage', err.message, true);
+    }
   });
 });
 
 async function deleteNotice(id) {
   if (!confirm('¿Borrar este aviso para todos?')) return;
-  const { error } = await supabase.from('notifications').delete().eq('id', id);
-  if (error) return message('appMessage', error.message, true);
-  await loadNotifications();
-}
-
-// ---------------------------------------------------------------------------
-// TIEMPO REAL
-// ---------------------------------------------------------------------------
-
-let realtimeChannel = null;
-function startRealtime() {
-  if (realtimeChannel) return;
-  const reloadRoutes = debounce(loadRoutes);
-  const reloadRanking = debounce(loadRanking);
-  const reloadNotifications = debounce(loadNotifications);
-  realtimeChannel = supabase.channel('agallon-live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'routes' }, reloadRoutes)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'route_signups' }, reloadRoutes)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, () => { reloadRanking(); reloadRoutes(); })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, reloadNotifications)
-    .subscribe();
-}
-
-function stopRealtime() {
-  if (realtimeChannel) supabase.removeChannel(realtimeChannel);
-  realtimeChannel = null;
-}
-
-// ---------------------------------------------------------------------------
-// SESIÓN
-// ---------------------------------------------------------------------------
-
-if (supabase) {
-  supabase.auth.onAuthStateChange((event, session) => {
-    // Supabase recomienda no llamar a su API dentro de este callback de forma síncrona.
-    setTimeout(() => {
-      if (event === 'PASSWORD_RECOVERY') {
-        if (session) boot(session.user);
-        message('newPasswordMessage', '');
-        openDialog('newPasswordDialog');
-      } else if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) {
-        boot(session.user);
-      } else if (event === 'SIGNED_OUT') {
-        stopRealtime();
-        stopChat();
-        showAuth();
-      }
-    }, 0);
-  });
+  try {
+    await api(`/notifications/${id}`, { method: 'DELETE' });
+    await loadNotifications();
+  } catch (err) {
+    message('appMessage', err.message, true);
+  }
 }

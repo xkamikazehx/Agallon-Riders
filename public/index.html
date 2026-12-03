@@ -11,8 +11,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Agallon Riders">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css">
   <title>AGALLON RIDERS</title>
 </head>
 
@@ -176,8 +175,8 @@
           <label class="full">Descripción / modificaciones
             <textarea id="bikeDescription" rows="2" maxlength="1000"></textarea>
           </label>
-          <label class="full">Foto de la moto (JPG, PNG o WEBP, máx. 5 MB)
-            <input id="bikePhoto" type="file" accept="image/jpeg,image/png,image/webp">
+          <label class="full">Foto de la moto (se reduce sola para que ocupe poco)
+            <input id="bikePhoto" type="file" accept="image/*">
           </label>
           <div class="full"><button type="submit">Guardar moto</button></div>
         </form>
@@ -280,7 +279,7 @@
           <div class="full profile-avatar-row">
             <span id="profileAvatar"></span>
             <label>Foto de perfil
-              <input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp">
+              <input id="profilePhoto" type="file" accept="image/*">
             </label>
           </div>
           <label>Nombre o apodo
@@ -296,9 +295,26 @@
         </form>
         <div class="panel">
           <p class="muted tiny">Has entrado como <b id="profileEmail"></b></p>
-          <button id="logoutBtn" class="ghost danger">Cerrar sesión</button>
+          <div class="button-row">
+            <button id="changePasswordBtn" class="ghost">🔒 Cambiar contraseña</button>
+            <button id="logoutBtn" class="ghost danger">Cerrar sesión</button>
+          </div>
         </div>
-        <p class="muted tiny">Tu nombre, biografía, foto, motos y puntos son visibles para los miembros registrados. El mantenimiento de tus motos y tu fecha de nacimiento solo los ves tú.</p>
+        <div id="adminPanel" class="panel hidden" style="margin-top:14px">
+          <p class="eyebrow">🛠️ ADMINISTRACIÓN</p>
+          <h3>Miembros del club</h3>
+          <p class="muted tiny">Si alguien olvida su contraseña, genérale una temporal y pásasela. También puedes nombrar a otros administradores.</p>
+          <ul id="adminUsers" class="admin-users"></ul>
+          <details style="margin-top:12px">
+            <summary>Importar datos de la app antigua (Supabase)</summary>
+            <p class="muted tiny">Elige el archivo <b>agallon-export.json</b> que se obtiene con las instrucciones del LEEME. Solo hace falta una vez.</p>
+            <div class="button-row">
+              <input id="importFile" type="file" accept="application/json,.json">
+              <button id="importBtn" class="secondary small">Importar</button>
+            </div>
+          </details>
+        </div>
+        <p class="muted tiny" style="margin-top:14px">Tu nombre, biografía, foto, motos y puntos son visibles para los miembros registrados. El mantenimiento de tus motos y tu fecha de nacimiento solo los ves tú.</p>
       </section>
 
       <!-- AVISOS -->
@@ -425,19 +441,38 @@
     <div class="button-row" style="margin-top:14px"><button type="button" class="secondary" data-close="riderDialog">Cerrar</button></div>
   </dialog>
 
-  <!-- VENTANA: NUEVA CONTRASEÑA (tras el enlace de recuperación) -->
-  <dialog id="newPasswordDialog" aria-labelledby="newPasswordTitle">
-    <form id="newPasswordForm">
-      <h2 id="newPasswordTitle">Crea una contraseña nueva</h2>
+  <!-- VENTANA: CAMBIAR CONTRASEÑA -->
+  <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+    <form id="passwordForm">
+      <h2 id="passwordTitle">Cambiar contraseña</h2>
+      <p id="passwordIntro" class="muted tiny"></p>
+      <label>Contraseña actual (o la temporal)
+        <input id="currentPassword" type="password" autocomplete="current-password" required>
+      </label>
       <label>Nueva contraseña
         <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required>
       </label>
-      <p id="newPasswordMessage" class="message" role="status"></p>
+      <label>Repite la nueva contraseña
+        <input id="newPassword2" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <p id="passwordMessage" class="message" role="status"></p>
       <div class="button-row">
         <button type="submit">Guardar contraseña</button>
-        <button type="button" class="secondary" data-close="newPasswordDialog">Cancelar</button>
+        <button type="button" id="passwordCancel" class="secondary" data-close="passwordDialog">Cancelar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- VENTANA: CONTRASEÑA TEMPORAL GENERADA POR UN ADMIN -->
+  <dialog id="tempPasswordDialog" aria-labelledby="tempPasswordTitle">
+    <h2 id="tempPasswordTitle">🔑 Contraseña temporal</h2>
+    <p>Pásale esta contraseña a <b id="tempPasswordName"></b>. Al entrar con ella, la app le pedirá elegir una nueva.</p>
+    <p class="temp-password" id="tempPasswordValue"></p>
+    <p class="muted tiny">Por seguridad no se volverá a mostrar. Si se pierde, genera otra.</p>
+    <div class="button-row">
+      <button type="button" id="copyTempPassword">Copiar</button>
+      <button type="button" class="secondary" data-close="tempPasswordDialog">Cerrar</button>
+    </div>
   </dialog>
 
   <!-- MOSTRAR / OCULTAR CONTRASEÑA -->

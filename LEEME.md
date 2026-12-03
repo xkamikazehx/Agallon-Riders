@@ -1,86 +1,103 @@
-# AGALLON RIDERS — versión 2
+# AGALLON RIDERS — versión 2 (Cloudflare)
 
-Aplicación web instalable (PWA) del club, conectada a Supabase. La misma app funciona en
-Android (APK), iPhone (acceso en pantalla de inicio) y ordenador.
+App del club: web instalable (PWA) + APK de Android, todo alojado en **Cloudflare** (gratis).
+Ya no usa Supabase.
 
 ## Qué incluye
 - **Inicio** con tu usuario, tus puntos, avisos pendientes, la próxima ruta y un menú con todas las secciones.
-- **Mi garaje**: tus motos con foto y **mantenimiento de aceite, rueda delantera y rueda trasera**.
-  Cada cambio guarda fecha, kilómetros y cada cuántos meses toca el siguiente; la app avisa cuando
-  falta poco o ya ha vencido (en el inicio, en Avisos y como notificación del móvil).
-- **Rutas**: calendario, apuntarse, editar o borrar, y confirmar asistencia con casillas.
-- **Navegación**: mapa con tu posición, velocímetro, velocidad máxima y km recorridos, y botones para
-  ir a la salida de cada ruta con Google Maps o Waze.
-- **Chat del club** en tiempo real, con frases rápidas, emojis y botón para compartir tu ubicación.
-- **Minijuego** «Esquiva las bicis» con ranking del club.
-- **Ranking** de asistencia y perfil público de cada rider con su garaje.
-- **Avisos** del club (los publican los administradores) y recuperación de contraseña.
+- **Mi garaje**: motos con foto y **mantenimiento de aceite, rueda delantera y rueda trasera**, con aviso
+  cuando toca (en el inicio, en Avisos y como notificación del móvil con la app abierta).
+- **Rutas**: calendario, apuntarse, editar/borrar y confirmar asistencia con casillas.
+- **Navegación**: mapa con tu posición, velocímetro y botones a Google Maps / Waze.
+- **Chat del club** con frases rápidas, emojis y compartir ubicación.
+- **Minijuego** «Esquiva las bicis» con ranking.
+- **Ranking**, perfiles públicos con garaje y **Avisos** del club.
+- **Administración**: contraseñas temporales para quien la olvide, nombrar administradores e importar
+  los datos de la app antigua.
 
-## Archivos
-| Archivo | Para qué sirve |
+## Cómo está hecho
+| Carpeta / archivo | Para qué sirve |
 |---|---|
-| `index.html`, `styles.css` | Estructura y diseño (colores del logo: rojo, azul y blanco) |
-| `app.js` | Núcleo: sesión, inicio, rutas, ranking, perfil y avisos |
-| `mantenimiento.js` | Aceite y ruedas con avisos |
-| `chat.js` | Chat del club |
-| `mapa.js` | Navegación y velocímetro |
-| `juego.js` | Minijuego |
-| `schema.sql` | Base de datos y reglas de seguridad de Supabase |
-| `android/twa-manifest.json` y `.github/workflows/apk.yml` | Generación automática de la APK |
+| `public/` | La web: `index.html`, estilos, módulos JS, iconos, vídeo |
+| `worker/index.js` | El servidor (API en `/api/...`): cuentas, motos, rutas, chat, etc. |
+| `worker/schema.js` | Tablas de la base de datos (se crean solas) |
+| `wrangler.jsonc` | Configuración de Cloudflare (Worker + base de datos D1) |
+| `android/` y `.github/workflows/apk.yml` | Generación de la APK |
 
-## 1. Actualizar Supabase (obligatorio al pasar a la versión 2)
-1. Abre tu proyecto en https://supabase.com/ → **SQL Editor** → consulta nueva.
-2. Pega **todo** `schema.sql` y pulsa **Run**. Puede ejecutarse varias veces sin perder datos: crea las
-   tablas nuevas (mantenimiento, chat, juego), mueve la fecha de nacimiento a una tabla privada y
-   cambia las reglas de seguridad.
-3. Nombra a los administradores (pueden publicar avisos, borrar rutas o mensajes y confirmar
-   asistencias de cualquiera). Ejecuta, cambiando el correo:
+- **Base de datos:** Cloudflare D1. Se crea sola en la primera publicación y las tablas se crean
+  solas al arrancar.
+- **Fotos:** se reducen en el móvil (máx. 1280 px) y se guardan en la propia D1.
+- **Cuentas:** correo y contraseña (cifrada con PBKDF2). Sesión de 60 días en una cookie segura.
+  Tras 8 intentos fallidos se bloquea 15 minutos.
+- **El primer usuario que se registre será administrador.** Regístrate tú el primero.
+- **Novedades:** la app comprueba cada 20 s si hay cambios, y el chat cada 4 s mientras está abierto.
+
+## 1. Publicar en Cloudflare (una sola vez)
+1. Entra en https://dash.cloudflare.com con la cuenta donde está ahora la web
+   (la de `agallon-riders.crespo94fad.workers.dev`).
+2. **Workers & Pages** → abre el Worker **agallon-riders** → **Settings** → **Build** →
+   **Connect** a GitHub y elige el repositorio `xkamikazehx/Agallon-Riders`, rama `main`.
+   - Build command: *(vacío)*
+   - Deploy command: `npx wrangler deploy`
+   (Si no existiera el Worker: **Create** → **Import a repository** y el mismo repositorio.)
+3. A partir de ahí, **cada cambio que entre en `main` se publica solo**. En la primera publicación
+   Cloudflare crea la base de datos `agallon-riders-db`.
+4. Abre la web, pulsa **Crear cuenta** y regístrate: serás el administrador.
+
+Cada vez que cambies archivos de `public/`, sube el número de `CACHE_NAME` en `public/sw.js`
+(por ejemplo `v4` → `v5`) para que los móviles cojan la versión nueva.
+
+## 2. Contraseñas olvidadas
+No se envían correos. Un administrador entra en **Mi perfil → Administración**, pulsa
+**Contraseña temporal** junto al rider y se la pasa (WhatsApp, en persona…). Al entrar con ella,
+la app le obliga a elegir una nueva.
+
+## 3. Recuperar los datos de la app antigua (Supabase) — opcional
+El proyecto de Supabase está pausado. Para sacar los datos hay que reactivarlo un momento:
+1. En Supabase, pausa **temporalmente** otro de tus proyectos gratuitos y reactiva el de Agallon.
+2. En su **SQL Editor** ejecuta esta consulta y descarga el resultado como `agallon-export.json`:
    ```sql
-   update public.profiles set is_admin = true
-   where id = (select id from auth.users where email = 'tu-correo@ejemplo.com');
+   select json_build_object(
+     'users', (select json_agg(json_build_object(
+         'id', u.id, 'email', u.email, 'password_hash', u.encrypted_password,
+         'display_name', p.display_name, 'bio', p.bio, 'birth_date', p.birth_date,
+         'is_admin', false, 'created_at', p.created_at))
+       from auth.users u join public.profiles p on p.id = u.id),
+     'bikes', (select json_agg(b) from public.bikes b),
+     'routes', (select json_agg(r) from public.routes r),
+     'route_signups', (select json_agg(s) from public.route_signups s),
+     'attendance', (select json_agg(a) from public.attendance a),
+     'notifications', (select json_agg(n) from public.notifications n)
+   ) as export;
    ```
-4. En **Authentication → URL Configuration**, pon la dirección de la web en *Site URL*
-   (`https://agallon-riders.crespo94fad.workers.dev`) y añádela también en *Redirect URLs*.
-   Sin esto, el enlace de «He olvidado mi contraseña» no vuelve a la app.
+3. Vuelve a pausar Agallon en Supabase y reactiva tu otro proyecto.
+4. En la app nueva, como administrador: **Mi perfil → Administración → Importar datos** y elige el archivo.
 
-### Reglas del ranking (para evitar trampas)
-- Solo puntúan las asistencias en rutas **que ya han empezado**.
-- Solo se puede confirmar a quien **estaba inscrito**.
-- El organizador confirma a los demás, **pero no a sí mismo**: a él lo confirma un administrador.
-- Solo te puedes apuntar o desapuntar **antes** de que empiece la ruta.
+Los miembros conservan su contraseña de siempre (se convierte al nuevo formato al entrar por primera vez).
+Si alguno ya se había registrado en la app nueva con el mismo correo, sus datos antiguos pasan a su cuenta.
+Las fotos antiguas no se recuperan: hay que volver a subirlas.
+Cuando todo esté bien, puedes borrar el proyecto de Supabase (Settings → General → Delete project).
 
-## 2. Publicar la web
-Sube los cambios a GitHub como siempre; tu Cloudflare publicará la nueva versión. Cada vez que
-cambies archivos de la app, sube el número de `CACHE_NAME` en `sw.js` (por ejemplo `v3` → `v4`) para
-que los móviles cojan la versión nueva.
+## 4. APK de Android
+La APK se genera en GitHub (**Actions → Generar APK → Run workflow**) y queda en
+`public/Agallon-Riders.apk` (lo que descarga el botón de la web) y en **Releases**:
+https://github.com/xkamikazehx/Agallon-Riders/releases/latest/download/Agallon-Riders.apk
 
-## 3. APK de Android
-La APK se genera sola en GitHub y queda en la raíz del repositorio como `Agallon-Riders.apk`, que es
-el archivo que descarga el botón de la web.
-
-**Solo la primera vez — crear la llave de firma.** Con Java instalado, en una terminal:
+Antes, la primera vez, crea la llave de firma (necesitas Java):
 ```bash
 keytool -genkeypair -v -keystore agallon.keystore -alias agallon -keyalg RSA -keysize 2048 -validity 10000
 base64 -w0 agallon.keystore > agallon.keystore.b64     # en Mac: base64 -i agallon.keystore -o agallon.keystore.b64
 ```
-Guarda `agallon.keystore` y sus contraseñas en un sitio seguro y fuera del repositorio. **Si la llave
-se pierde, los móviles que ya tengan la app no podrán actualizarla.**
+y crea en GitHub → *Settings → Secrets and variables → Actions* los secretos
+`ANDROID_KEYSTORE_BASE64` (contenido del .b64), `ANDROID_KEYSTORE_PASSWORD` y `ANDROID_KEY_PASSWORD`.
+**Guarda la llave fuera del repositorio: si se pierde, los móviles no podrán actualizar la app.**
 
-En GitHub → *Settings → Secrets and variables → Actions* → *New repository secret*, crea:
-- `ANDROID_KEYSTORE_BASE64`: el contenido de `agallon.keystore.b64`
-- `ANDROID_KEYSTORE_PASSWORD`: la contraseña del keystore
-- `ANDROID_KEY_PASSWORD`: la contraseña de la clave (si no pusiste otra, la misma)
+## Desarrollo en tu ordenador (opcional)
+```bash
+npm install
+npx wrangler dev      # abre http://localhost:8787 con una base de datos local
+```
 
-**Para cada versión nueva:** primero publica la web (paso 2), porque la APK descarga el icono desde
-ella. Después ve a GitHub → *Actions* → **Generar APK** → *Run workflow* e indica la versión.
-En unos minutos, `Agallon-Riders.apk` y `.well-known/assetlinks.json` quedarán actualizados en el repo,
-y la APK se publicará también en **Releases** de GitHub con su número de versión. Enlace fijo a la última:
-https://github.com/xkamikazehx/Agallon-Riders/releases/latest/download/Agallon-Riders.apk
-El archivo `assetlinks.json` es el que hace que la app se abra a pantalla completa, sin barra de dirección.
-
-## Pendiente para una siguiente fase
-- **Notificaciones con la app cerrada** (push real). Ahora los avisos de mantenimiento salen al abrir la
-  app y como notificación mientras está abierta. Para que lleguen con la app cerrada hace falta un
-  servicio de envío (por ejemplo, una Edge Function de Supabase con Web Push).
-- Las fotos se guardan en buckets públicos: quien tenga la URL puede verlas. No subas imágenes privadas.
-- El minijuego guarda el récord desde el propio móvil; un usuario con conocimientos técnicos podría falsearlo.
+## Límites del plan gratuito de Cloudflare
+100.000 peticiones al día y 5 GB de base de datos: de sobra para un club. Las notificaciones con la app
+cerrada (push) quedan para una siguiente fase.
