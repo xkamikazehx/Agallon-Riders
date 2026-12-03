@@ -47,6 +47,17 @@ Ya no usa Supabase.
 Cada vez que cambies archivos de `public/`, sube el número de `CACHE_NAME` en `public/sw.js`
 (por ejemplo `v4` → `v5`) para que los móviles cojan la versión nueva.
 
+## Notificaciones
+Llegan al móvil **aunque la app esté cerrada** (Android con la APK o Chrome; en iPhone, solo si se añade
+la app a la pantalla de inicio):
+- 💬 cada mensaje del chat, 🏍️ cada ruta nueva, 👋 «¡Saluda a …!» cuando alguien se registra y
+  📢 los avisos del club (siempre a todos menos a quien lo ha creado);
+- 🛢️/🛞 el mantenimiento vencido de tus motos (revisión diaria a las 9:05 aprox.).
+
+Cada miembro las activa con el aviso del inicio o en **Mi perfil → Notificaciones**, donde también
+elige de qué quiere enterarse. Las claves de las notificaciones se crean solas y se guardan en la base
+de datos. En el plan gratuito de Cloudflare cada aviso llega a los 40 móviles más recientes.
+
 ## 2. Contraseñas olvidadas
 No se envían correos. Un administrador entra en **Mi perfil → Administración**, pulsa
 **Contraseña temporal** junto al rider y se la pasa (WhatsApp, en persona…). Al entrar con ella,

@@ -113,6 +113,22 @@ export const SCHEMA = [
     best INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
   )`,
+  // Claves internas de la app (por ejemplo, las de las notificaciones push).
+  `CREATE TABLE IF NOT EXISTS app_keys (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
+  // Móviles/navegadores que han aceptado recibir notificaciones.
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS push_user_idx ON push_subscriptions(user_id)`,
   // Marcas de cambios para que los móviles sepan cuándo recargar (sustituye al «tiempo real»).
   `CREATE TABLE IF NOT EXISTS changes (
     topic TEXT PRIMARY KEY,
@@ -121,4 +137,12 @@ export const SCHEMA = [
 ];
 
 // Cambios futuros del esquema: añade aquí sentencias nuevas al final.
-export const MIGRATIONS = [];
+export const MIGRATIONS = [
+  // 0-3: preferencias de notificaciones de cada miembro (todas activadas por defecto)
+  'ALTER TABLE users ADD COLUMN notify_chat INTEGER NOT NULL DEFAULT 1',
+  'ALTER TABLE users ADD COLUMN notify_routes INTEGER NOT NULL DEFAULT 1',
+  'ALTER TABLE users ADD COLUMN notify_members INTEGER NOT NULL DEFAULT 1',
+  'ALTER TABLE users ADD COLUMN notify_notices INTEGER NOT NULL DEFAULT 1',
+  // 4: día en que se avisó por notificación de un mantenimiento vencido (para no repetir)
+  'ALTER TABLE bike_maintenance ADD COLUMN notified_on TEXT',
+];

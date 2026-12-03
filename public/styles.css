@@ -526,3 +526,14 @@ html.forzar-movil .topbar { justify-content: space-between; }
 html.forzar-movil .dash strong { font-size: 1.5rem; }
 html.forzar-movil .dash .speedo strong { font-size: 2.2rem; }
 html.forzar-movil .panel.chat-shell { height: calc(var(--app-h, 100dvh) - 150px - var(--nav-h) - env(safe-area-inset-bottom)); }
+
+/* ---------- NOTIFICACIONES ---------- */
+.push-banner {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px;
+  border-left: 5px solid var(--red-bright); background: linear-gradient(90deg, #fff 0%, var(--blue-soft) 100%);
+}
+.push-icon { font-size: 2rem; }
+.push-text { flex: 1; min-width: 200px; display: grid; gap: 2px; }
+.push-text small { color: var(--muted); line-height: 1.35; }
+.push-prefs { display: grid; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.push-prefs p { margin: 0; }

@@ -44,11 +44,11 @@ export function initMaintenance(context) {
     });
   });
 
+  // Activa las notificaciones push (también avisan del mantenimiento con la app cerrada).
   $('enableNotifications').addEventListener('click', async () => {
-    if (!('Notification' in window)) return message('appMessage', 'Este dispositivo no admite notificaciones.', true);
-    const result = await Notification.requestPermission();
+    await ctx.enablePush();
     updateNotificationButton();
-    if (result === 'granted') { storageSet(notifiedKey(), '{}'); notifyDue(); }
+    notifyDue();
   });
   updateNotificationButton();
 
