@@ -157,6 +157,18 @@
       <section id="tab-inicio" class="tab-content">
         <div id="homeUser" class="panel home-user"></div>
 
+        <div id="pushBanner" class="panel push-banner hidden">
+          <span class="push-icon" aria-hidden="true">🔔</span>
+          <div class="push-text">
+            <strong>Activa las notificaciones</strong>
+            <small>Entérate al momento de mensajes del chat, rutas nuevas y riders que se unen, aunque tengas la app cerrada.</small>
+          </div>
+          <div class="button-row">
+            <button id="pushEnableHome" class="small">Activar</button>
+            <button id="pushDismiss" class="ghost small">Ahora no</button>
+          </div>
+        </div>
+
         <div class="home-grid">
           <div id="homeAlerts" class="panel alerts-panel hidden">
             <p class="eyebrow">🔧 MANTENIMIENTO PENDIENTE</p>
@@ -330,6 +342,22 @@
           <div class="button-row">
             <button id="changePasswordBtn" class="ghost">🔒 Cambiar contraseña</button>
             <button id="logoutBtn" class="ghost danger">Cerrar sesión</button>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <p class="eyebrow">🔔 NOTIFICACIONES</p>
+          <p id="pushStatus" class="muted tiny"></p>
+          <div class="button-row">
+            <button id="pushEnableProfile" class="small">Activar notificaciones</button>
+            <button id="pushTest" class="ghost small hidden">Enviar una de prueba</button>
+          </div>
+          <div id="pushPrefs" class="push-prefs">
+            <p class="tiny"><b>Quiero que me avise de…</b></p>
+            <label class="check-inline"><input type="checkbox" data-pref="notify_chat"> 💬 Mensajes del chat</label>
+            <label class="check-inline"><input type="checkbox" data-pref="notify_routes"> 🏍️ Rutas nuevas</label>
+            <label class="check-inline"><input type="checkbox" data-pref="notify_members"> 👋 Riders que se registran</label>
+            <label class="check-inline"><input type="checkbox" data-pref="notify_notices"> 📢 Avisos del club</label>
+            <p class="muted tiny">Los avisos de mantenimiento de tus motos llegan siempre que tengas activado «Avisarme» en el garaje.</p>
           </div>
         </div>
         <div id="adminPanel" class="panel hidden" style="margin-top:14px">

@@ -6,6 +6,7 @@ import { initMaintenance, loadMaintenance, maintenanceHtml, dueItems, dueItemsHt
 import { initChat, loadChat, stopChat, setChatVisible, chatChanged } from './chat.js';
 import { initMap, showMap, hideMap, renderRouteList } from './mapa.js';
 import { initGame, onGameShown, pauseGame } from './juego.js';
+import { initPush, syncPush, enablePush, unlinkPush, render as renderPush } from './notificaciones.js';
 
 const RECENT_DAYS = 30; // rutas pasadas que se siguen mostrando para confirmar asistencia
 const POLL_MS = 20000;  // cada cuánto se comprueba si hay novedades
@@ -25,6 +26,8 @@ const ctx = {
   isAdmin: () => !!currentUser?.is_admin,
   upcomingRoutes: () => [...routesById.values()].filter((r) => new Date(r.starts_at).getTime() > Date.now()),
   onChange: () => loadBikes(),
+  setUser: (u) => { currentUser = u; renderPush(); },
+  enablePush: () => enablePush(true),
 };
 const isAdmin = ctx.isAdmin;
 
@@ -183,6 +186,7 @@ $('passwordForm').addEventListener('submit', async (e) => {
 
 $('logoutBtn').addEventListener('click', async () => {
   if (!confirm('¿Cerrar sesión?')) return;
+  await unlinkPush();
   await api('/auth/logout', { method: 'POST' }).catch(() => {});
   stopAll();
   showAuth();
@@ -215,6 +219,7 @@ async function boot(user) {
       initChat(ctx);
       initMap(ctx);
       initGame(ctx);
+      initPush(ctx);
       modulesReady = true;
     }
     showApp();
@@ -222,6 +227,7 @@ async function boot(user) {
     renderProfile();
     await Promise.all([loadRoutes(), loadBikes(), loadNotifications(), loadRanking(), loadChat()]);
     startPolling();
+    syncPush();
     if (user.must_change_password) openPasswordDialog(true);
   } finally {
     booting = false;
@@ -335,6 +341,7 @@ function renderProfile() {
   $('profileEmail').textContent = currentUser.email || '';
   $('adminNoticeForm').classList.toggle('hidden', !isAdmin());
   $('adminPanel').classList.toggle('hidden', !isAdmin());
+  renderPush();
   renderHome();
 }
 

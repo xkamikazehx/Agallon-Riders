@@ -1,6 +1,6 @@
 // Service worker de AGALLON RIDERS.
 // Sube el número de versión cada vez que publiques cambios para renovar la caché.
-const CACHE_NAME = "agallon-riders-v6";
+const CACHE_NAME = "agallon-riders-v7";
 
 const APP_FILES = [
   "./",
@@ -13,6 +13,7 @@ const APP_FILES = [
   "./chat.js",
   "./mapa.js",
   "./juego.js",
+  "./notificaciones.js",
   "./manifest.webmanifest",
   "./logo.png",
   "./icon-192.png",
@@ -60,6 +61,22 @@ self.addEventListener("fetch", (event) => {
       })
       .catch(() => caches.match(event.request).then((hit) => hit || caches.match("./index.html")))
   );
+});
+
+// Notificaciones push (llegan aunque la app esté cerrada).
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data && event.data.text() }; }
+  const title = d.title || "AGALLON RIDERS";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || "",
+    icon: "icon-192.png",
+    badge: "badge-96.png",
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: d.url || "./" },
+    vibrate: [120, 60, 120],
+  }));
 });
 
 // Al pulsar una notificación (por ejemplo, aviso de mantenimiento) se abre la app en la sección indicada.

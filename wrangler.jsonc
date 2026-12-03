@@ -15,5 +15,9 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "agallon-riders-db" }
   ],
+  // Dirección pública de la app (se usa para firmar las notificaciones push).
+  "vars": { "APP_URL": "https://agallon-riders.crespo94fad.workers.dev" },
+  // Tarea diaria (08:05 UTC ≈ 9:05 en España): avisos de mantenimiento vencido.
+  "triggers": { "crons": ["5 8 * * *"] },
   "observability": { "enabled": true }
 }

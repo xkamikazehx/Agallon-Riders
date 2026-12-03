@@ -2,6 +2,7 @@
 // Sirve la web desde la carpeta public y responde a /api/...
 
 import { SCHEMA, MIGRATIONS } from './schema.js';
+import { getVapid, notifyAll } from './push.js';
 
 const SESSION_COOKIE = 'ar_session';
 const SESSION_DAYS = 60;
@@ -131,7 +132,13 @@ async function ensureSchema(db) {
         const done = new Set((await db.prepare('SELECT n FROM schema_migrations').all()).results.map((r) => r.n));
         for (let i = 0; i < MIGRATIONS.length; i++) {
           if (done.has(i)) continue;
-          await db.batch([db.prepare(MIGRATIONS[i]), db.prepare('INSERT INTO schema_migrations (n) VALUES (?)').bind(i)]);
+          try {
+            await db.prepare(MIGRATIONS[i]).run();
+          } catch (e) {
+            // Otra instancia del Worker pudo aplicarla a la vez: una columna duplicada no es un error.
+            if (!/duplicate column/i.test(String(e?.message))) throw e;
+          }
+          await db.prepare('INSERT OR IGNORE INTO schema_migrations (n) VALUES (?)').bind(i).run();
         }
       }
     })().catch((e) => { schemaReady = null; throw e; });
@@ -186,9 +193,26 @@ const publicUser = (u) => u && ({
   is_admin: !!u.is_admin, created_at: u.created_at,
 });
 // Datos propios (incluye los privados).
+const NOTIFY_PREFS = ['notify_chat', 'notify_routes', 'notify_members', 'notify_notices'];
 const selfUser = (u) => u && ({
   ...publicUser(u), email: u.email, birth_date: u.birth_date, must_change_password: !!u.must_change_password,
+  notifications: Object.fromEntries(NOTIFY_PREFS.map((k) => [k, u[k] === undefined ? true : !!u[k]])),
 });
+
+// ---------------------------------------------------------------------------
+// NOTIFICACIONES EN SEGUNDO PLANO
+// ---------------------------------------------------------------------------
+
+const appUrl = (env, url) => env.APP_URL || url.origin;
+const short = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+const fmtDate = (iso) => new Date(iso).toLocaleString('es-ES', {
+  timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+});
+
+// No retrasa la respuesta: el envío sigue después de contestar al móvil.
+function pushLater({ ctx, env, url }, options) {
+  ctx.waitUntil(notifyAll(env, { ...options, subject: appUrl(env, url) }).catch((e) => console.warn('notifyAll', e?.message)));
+}
 
 // ---------------------------------------------------------------------------
 // ENRUTADOR
@@ -202,6 +226,11 @@ const on = (method, pattern, handler, { auth = true, admin = false } = {}) => {
 };
 
 export default {
+  // Cada mañana: avisos de mantenimiento vencido aunque la app esté cerrada.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(maintenanceReminders(env));
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
@@ -243,7 +272,8 @@ async function checkLoginRate(db, key) {
   if (row.n >= LOGIN_MAX_FAILS) fail(429, 'Demasiados intentos. Espera 15 minutos y vuelve a probar.');
 }
 
-on('POST', '/auth/register', async ({ request, db, secure }) => {
+on('POST', '/auth/register', async (args) => {
+  const { request, db, secure } = args;
   const body = await readJson(request);
   const email = text(body.email, { max: 200, required: true, label: 'El correo' }).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'El correo no es válido.');
@@ -255,7 +285,15 @@ on('POST', '/auth/register', async ({ request, db, secure }) => {
   await run(db, 'INSERT INTO users (id, email, password_hash, display_name, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     id, email, await hashPassword(password), name, isFirst ? 1 : 0, nowIso());
   const cookie = await createSession(db, id, secure);
-  await touch(db, 'members');
+  if (!isFirst) {
+    await run(db, 'INSERT INTO notifications (id, recipient_id, created_by, route_id, title, body, created_at) VALUES (?, NULL, ?, NULL, ?, ?, ?)',
+      uuid(), id, `👋 ¡Saluda a ${name}!`, `${name} se ha registrado en Agallon Riders. ¡Dale la bienvenida en el chat!`, nowIso());
+    pushLater(args, {
+      excludeUserId: id, pref: 'notify_members',
+      message: { title: `👋 ¡Saluda a ${name}!`, body: `${name} se ha registrado en Agallon Riders.`, tag: `member-${id}`, url: '/#chat' },
+    });
+  }
+  await touch(db, 'members', 'notifications');
   return json({ user: selfUser(await first(db, 'SELECT * FROM users WHERE id = ?', id)) }, 201, { 'set-cookie': cookie });
 }, { auth: false });
 
@@ -483,7 +521,8 @@ on('GET', '/routes', async ({ db, url }) => {
   });
 });
 
-on('POST', '/routes', async ({ request, db, user }) => {
+on('POST', '/routes', async (args) => {
+  const { request, db, user } = args;
   const p = routePayload(await readJson(request));
   const id = uuid();
   const at = nowIso();
@@ -494,6 +533,14 @@ on('POST', '/routes', async ({ request, db, user }) => {
       .bind(uuid(), user.id, id, 'Nueva ruta publicada', `${p.title} · ${p.location}`.slice(0, 1000), at),
   ]);
   await touch(db, 'routes', 'notifications');
+  pushLater(args, {
+    excludeUserId: user.id, pref: 'notify_routes',
+    message: {
+      title: `🏍️ Nueva ruta: ${short(p.title, 60)}`,
+      body: `${fmtDate(p.starts_at)} · ${short(p.location, 60)} — propuesta por ${user.display_name}`,
+      tag: `route-${id}`, url: '/#rutas',
+    },
+  });
   return json({ id }, 201);
 });
 
@@ -576,11 +623,18 @@ on('GET', '/notifications', async ({ db, user }) =>
     `SELECT * FROM notifications WHERE recipient_id IS NULL OR recipient_id = ?
      ORDER BY created_at DESC LIMIT 50`, user.id) }));
 
-on('POST', '/notifications', async ({ request, db, user }) => {
+on('POST', '/notifications', async (args) => {
+  const { request, db, user } = args;
   const b = await readJson(request);
+  const title = text(b.title, { max: 120, required: true, label: 'El título' });
+  const body = text(b.body, { max: 1000, label: 'El mensaje' });
   await run(db, 'INSERT INTO notifications (id, recipient_id, created_by, route_id, title, body, created_at) VALUES (?, NULL, ?, NULL, ?, ?, ?)',
-    uuid(), user.id, text(b.title, { max: 120, required: true, label: 'El título' }), text(b.body, { max: 1000, label: 'El mensaje' }), nowIso());
+    uuid(), user.id, title, body, nowIso());
   await touch(db, 'notifications');
+  pushLater(args, {
+    excludeUserId: user.id, pref: 'notify_notices',
+    message: { title: `📢 ${short(title, 80)}`, body: body ? short(body, 160) : 'Nuevo aviso del club', tag: 'notice', url: '/#avisos' },
+  });
   return json({ ok: true }, 201);
 }, { admin: true });
 
@@ -613,7 +667,8 @@ on('GET', '/chat', async ({ db, url }) => {
   return json({ messages: rows.map(chatRow), deleted, now: nowIso() });
 });
 
-on('POST', '/chat', async ({ request, db, user }) => {
+on('POST', '/chat', async (args) => {
+  const { request, db, user } = args;
   const b = await readJson(request);
   const body = text(b.body, { max: 500, required: true, label: 'El mensaje' });
   const recent = await first(db, 'SELECT COUNT(*) AS n FROM chat_messages WHERE user_id = ? AND created_at > ?', user.id, new Date(Date.now() - 60000).toISOString());
@@ -621,6 +676,11 @@ on('POST', '/chat', async ({ request, db, user }) => {
   const id = uuid();
   await run(db, 'INSERT INTO chat_messages (id, user_id, body, created_at) VALUES (?, ?, ?, ?)', id, user.id, body, nowIso());
   await touch(db, 'chat');
+  pushLater(args, {
+    excludeUserId: user.id, pref: 'notify_chat',
+    // Mismo «tag»: los mensajes se agrupan en una sola notificación que se va actualizando.
+    message: { title: `💬 ${user.display_name}`, body: short(body, 140), tag: 'chat', url: '/#chat', ttl: 3600, topic: 'chat' },
+  });
   return json({ message: chatRow(await first(db, `${chatSelect} WHERE m.id = ?`, id)) }, 201);
 });
 
@@ -654,6 +714,78 @@ on('POST', '/game/score', async ({ request, db, user }) => {
   await touch(db, 'game');
   return json({ ok: true });
 });
+
+// ---------------------------------------------------------------------------
+// NOTIFICACIONES PUSH: suscripción y preferencias
+// ---------------------------------------------------------------------------
+
+on('GET', '/push/key', async ({ db }) => json({ publicKey: (await getVapid(db)).publicKey }), { auth: false });
+
+on('POST', '/push/subscribe', async ({ request, db, user }) => {
+  const b = await readJson(request);
+  const endpoint = typeof b.endpoint === 'string' ? b.endpoint : '';
+  if (!/^https:\/\/[^\s]{10,}$/.test(endpoint) || endpoint.length > 1000) fail(400, 'Suscripción no válida.');
+  const p256dh = String(b.keys?.p256dh || ''); const auth = String(b.keys?.auth || '');
+  if (!/^[\w-]{80,100}$/.test(p256dh) || !/^[\w-]{16,30}$/.test(auth)) fail(400, 'Suscripción no válida.');
+  const now = nowIso();
+  // Si el móvil ya estaba suscrito (aunque fuera con otra cuenta), pasa a esta cuenta.
+  await run(db, `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, updated_at = excluded.updated_at`,
+    uuid(), user.id, endpoint, p256dh, auth, now, now);
+  return json({ ok: true });
+});
+
+on('POST', '/push/unsubscribe', async ({ request, db, user }) => {
+  const b = await readJson(request);
+  await run(db, 'DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?', String(b.endpoint || ''), user.id);
+  return json({ ok: true });
+});
+
+on('PATCH', '/me/notifications', async ({ request, db, user }) => {
+  const b = await readJson(request);
+  const sets = NOTIFY_PREFS.filter((k) => typeof b[k] === 'boolean');
+  if (sets.length) {
+    await run(db, `UPDATE users SET ${sets.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...sets.map((k) => (b[k] ? 1 : 0)), user.id);
+  }
+  return json({ user: selfUser(await first(db, 'SELECT * FROM users WHERE id = ?', user.id)) });
+});
+
+// Notificación de prueba al propio usuario.
+on('POST', '/push/test', async ({ env, url, user }) => {
+  const r = await notifyAll(env, {
+    onlyUserId: user.id, subject: appUrl(env, url),
+    message: { title: '🏍️ ¡Notificaciones activadas!', body: 'Así te avisaremos de mensajes, rutas y nuevos riders.', tag: 'test', url: '/#inicio' },
+  });
+  return json(r);
+});
+
+// ---------------------------------------------------------------------------
+// AVISOS DE MANTENIMIENTO (tarea diaria)
+// ---------------------------------------------------------------------------
+
+const KIND_LABEL = { aceite: '🛢️ Toca cambiar el aceite', rueda_delantera: '🛞 Toca cambiar la rueda delantera', rueda_trasera: '🛞 Toca cambiar la rueda trasera' };
+
+async function maintenanceReminders(env) {
+  const db = env.DB;
+  await ensureSchema(db);
+  const today = nowIso().slice(0, 10);
+  // El cambio más reciente de cada tipo y moto, con aviso activado, vencido y aún no notificado.
+  const due = (await db.prepare(
+    `SELECT m.id, m.kind, m.owner_id, b.brand, b.model FROM bike_maintenance m
+     JOIN bikes b ON b.id = m.bike_id
+     WHERE m.remind = 1 AND m.notified_on IS NULL
+       AND date(m.done_on, '+' || m.interval_months || ' months') <= ?
+       AND NOT EXISTS (SELECT 1 FROM bike_maintenance n WHERE n.bike_id = m.bike_id AND n.kind = m.kind
+                       AND (n.done_on > m.done_on OR (n.done_on = m.done_on AND n.created_at > m.created_at)))
+     LIMIT 40`).bind(today).all()).results;
+  for (const d of due) {
+    await notifyAll(env, {
+      onlyUserId: d.owner_id, subject: env.APP_URL || 'https://agallon-riders.workers.dev',
+      message: { title: KIND_LABEL[d.kind], body: `${d.brand} ${d.model}: ya ha pasado el tiempo. Regístralo en tu garaje cuando lo cambies.`, tag: `mant-${d.id}`, url: '/#garaje' },
+    });
+    await db.prepare('UPDATE bike_maintenance SET notified_on = ? WHERE id = ?').bind(today, d.id).run();
+  }
+}
 
 // ---------------------------------------------------------------------------
 // CAMBIOS (los móviles lo consultan cada poco para saber qué recargar)
