@@ -20,18 +20,22 @@
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./android.keystore",
-    "alias": "agallon"
+    "alias": "te-e3d6d56a-af3b-400c-b503-a8c2c5377bec"
   },
   "appVersionName": "2.0.0",
-  "appVersionCode": 2,
+  "appVersionCode": 15,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://agallon-riders.crespo94fad.workers.dev/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {
-    "locationDelegation": { "enabled": true }
+    "locationDelegation": {
+      "enabled": true
+    }
   },
-  "alphaDependencies": { "enabled": false },
+  "alphaDependencies": {
+    "enabled": false
+  },
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
