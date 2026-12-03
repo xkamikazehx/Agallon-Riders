@@ -6,7 +6,10 @@
 # Necesita estos secretos (Settings > Secrets and variables > Actions):
 #   ANDROID_KEYSTORE_BASE64   la llave de firma (.keystore) codificada en base64
 #   ANDROID_KEYSTORE_PASSWORD contraseña del keystore
-#   ANDROID_KEY_PASSWORD      contraseña de la clave "agallon" (puede ser la misma)
+#   ANDROID_KEY_PASSWORD      contraseña de la clave (si no pusiste otra, la misma)
+#   ANDROID_KEY_ALIAS         nombre (alias) de la clave dentro del keystore
+# Usa la MISMA llave con la que firmaste la APK que ya tiene la gente (agallon-riders-release.jks):
+# así la APK nueva se instala encima de la antigua.
 # Guarda una copia de la llave fuera de GitHub: si la pierdes, los móviles que ya
 # tengan la app no podrán actualizarla y tendrán que desinstalarla primero.
 
@@ -65,13 +68,14 @@ jobs:
         working-directory: android
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           VERSION: ${{ inputs.version }}
           CODE: ${{ github.run_number }}
         run: |
           echo "$KS" | base64 -d > android.keystore
-          # El código de versión debe subir en cada APK; se usa el número de ejecución.
-          jq --arg v "$VERSION" --argjson c "$((CODE + 10))" \
-            '.appVersionName = $v | .appVersionCode = $c' twa-manifest.json > tmp.json
+          # El código de versión debe subir en cada APK (y ser mayor que el de la APK actual).
+          jq --arg v "$VERSION" --argjson c "$((CODE + 10))" --arg a "${ALIAS:-agallon}" \
+            '.appVersionName = $v | .appVersionCode = $c | .signingKey.alias = $a' twa-manifest.json > tmp.json
           mv tmp.json twa-manifest.json
           bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
 
@@ -86,8 +90,9 @@ jobs:
         working-directory: android
         env:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          FP=$(keytool -list -v -keystore android.keystore -alias agallon -storepass "$KS_PASS" \
+          FP=$(keytool -list -v -keystore android.keystore -alias "${ALIAS:-agallon}" -storepass "$KS_PASS" \
                | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
           mkdir -p ../public/.well-known
           cat > ../public/.well-known/assetlinks.json <<EOF
@@ -95,7 +100,7 @@ jobs:
             "relation": ["delegate_permission/common.handle_all_urls"],
             "target": {
               "namespace": "android_app",
-              "package_name": "es.agallonriders.app",
+              "package_name": "com.agallonriders.app",
               "sha256_cert_fingerprints": ["$FP"]
             }
           }]

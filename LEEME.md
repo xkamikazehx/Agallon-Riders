@@ -79,18 +79,35 @@ Las fotos antiguas no se recuperan: hay que volver a subirlas.
 Cuando todo esté bien, puedes borrar el proyecto de Supabase (Settings → General → Delete project).
 
 ## 4. APK de Android
-La APK se genera en GitHub (**Actions → Generar APK → Run workflow**) y queda en
+La APK (hecha con PWABuilder, identificador `com.agallonriders.app`) **abre la web**, así que
+todo lo que se publica en la web le llega solo. Solo hace falta una APK nueva para cambiar el
+**icono o el nombre** de la app en el móvil.
+
+Las APK nuevas se generan en GitHub (**Actions → Generar APK → Run workflow**) y quedan en
 `public/Agallon-Riders.apk` (lo que descarga el botón de la web) y en **Releases**:
 https://github.com/xkamikazehx/Agallon-Riders/releases/latest/download/Agallon-Riders.apk
 
-Antes, la primera vez, crea la llave de firma (necesitas Java):
-```bash
-keytool -genkeypair -v -keystore agallon.keystore -alias agallon -keyalg RSA -keysize 2048 -validity 10000
-base64 -w0 agallon.keystore > agallon.keystore.b64     # en Mac: base64 -i agallon.keystore -o agallon.keystore.b64
+**Hay que firmarlas con la misma llave que la APK actual** (`agallon-riders-release.jks`); si no,
+Android no deja instalarla encima. La primera vez, crea estos secretos en GitHub →
+*Settings → Secrets and variables → Actions → New repository secret*:
+
+| Secreto | Valor |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | el archivo `.jks` convertido a texto (ver abajo) |
+| `ANDROID_KEYSTORE_PASSWORD` | la contraseña del `.jks` |
+| `ANDROID_KEY_PASSWORD` | la contraseña de la clave (normalmente la misma) |
+| `ANDROID_KEY_ALIAS` | el alias de la clave |
+
+En Windows, en PowerShell dentro de la carpeta del `.jks`:
+```powershell
+# Convertir la llave a texto (copia el contenido de llave.txt en el secreto ANDROID_KEYSTORE_BASE64)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("agallon-riders-release.jks")) | Set-Content llave.txt
+# Ver el alias (te pedirá la contraseña; busca la línea "Alias name" / "Nombre de alias")
+keytool -list -keystore agallon-riders-release.jks
 ```
-y crea en GitHub → *Settings → Secrets and variables → Actions* los secretos
-`ANDROID_KEYSTORE_BASE64` (contenido del .b64), `ANDROID_KEYSTORE_PASSWORD` y `ANDROID_KEY_PASSWORD`.
-**Guarda la llave fuera del repositorio: si se pierde, los móviles no podrán actualizar la app.**
+Borra `llave.txt` después de pegarlo. **Guarda una copia del `.jks` y sus contraseñas fuera del
+ordenador** (por ejemplo en un USB o un gestor de contraseñas): si se pierde, no se podrá actualizar la app.
+Nunca subas el `.jks` al repositorio.
 
 ## Desarrollo en tu ordenador (opcional)
 ```bash
