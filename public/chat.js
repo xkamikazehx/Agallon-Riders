@@ -3,14 +3,14 @@
 import { $, escapeHtml, avatarHtml, withBusy, message, storageGet, storageSet } from './util.js';
 
 const QUICK = [
-  '🤘 ¡V2, riders!',
-  '🏍️ ¿Rodamos este finde?',
-  '🔥 ¡A darle gas!',
-  '☕ Café en el punto de salida',
-  '⏱️ Llego tarde, ¡esperadme!',
-  '⛽ Paro a repostar',
-  '🌄 ¡Rutón épico, gracias!',
-  '🛞 Ojo, gravilla en la curva',
+  '🍆💦 Me huele el ano a tu pósha',
+  '🐢 Tortillas Ninja',
+  '👴🏍️ Arturo moto de abuelo',
+  '🏳️‍🌈 Solo gays en moto',
+  '⏰ Llego tarde, mi perro se comió las llaves',
+  '⛽ No tengo gasofa',
+  '🟡 Rossi lover',
+  '🔴 Márquez lover',
 ];
 const EMOJI = ['🏍️', '🤘', '🔥', '💨', '🏁', '🛞', '⛽', '🌄', '🛣️', '⚠️', '👍', '😂'];
 const KEEP = 200;
