@@ -80,6 +80,19 @@
     })();
   </script>
 
+  <!-- «HOLA MOTERO» al abrir la app (una vez por sesión; no coincide con el vídeo de la primera vez) -->
+  <div id="holaMotero" class="hola-motero" aria-hidden="true"><img src="hola-motero.png" alt=""></div>
+  <script>
+    (function () {
+      var el = document.getElementById("holaMotero");
+      var visto = false, intro = !!document.getElementById("pantallaCarga");
+      try { visto = sessionStorage.getItem("agallon_hola") === "1"; sessionStorage.setItem("agallon_hola", "1"); } catch (e) {}
+      if (visto || intro) { el.remove(); return; }
+      el.classList.add("visible");
+      setTimeout(function () { el.classList.add("fuera"); setTimeout(function () { el.remove(); }, 450); }, 1300);
+    })();
+  </script>
+
   <!-- CABECERA -->
   <header class="topbar">
     <a href="#inicio" data-go="inicio" aria-label="Inicio"><img class="brand-logo" src="logo.png" alt="AGALLON RIDERS" width="102" height="46"></a>

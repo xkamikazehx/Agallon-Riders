@@ -118,6 +118,28 @@ jobs:
           for d in mdpi:300 hdpi:450 xhdpi:600 xxhdpi:900 xxxhdpi:1200; do
             cp "splash/splash-${d#*:}.png" "app/src/main/res/drawable-${d%%:*}/splash.png"
           done
+          # Android 12 o superior: el sistema enseña su propia pantalla de arranque con el icono.
+          # Se cambia por «HOLA MOTERO» con un tema propio.
+          RES=app/src/main/res
+          mkdir -p $RES/drawable-nodpi $RES/values-v31
+          cp splash/splash-android12.png $RES/drawable-nodpi/splash_android12.png
+          cat > $RES/values/agallon_theme.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AgallonTheme" parent="@android:style/Theme.Translucent.NoTitleBar" />
+          </resources>
+          XML
+          cat > $RES/values-v31/agallon_theme.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AgallonTheme" parent="@android:style/Theme.Translucent.NoTitleBar">
+                  <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_android12</item>
+              </style>
+          </resources>
+          XML
+          sed -i 's#android:theme="@android:style/Theme.Translucent.NoTitleBar"#android:theme="@style/AgallonTheme"#' app/src/main/AndroidManifest.xml
+          grep -c 'AgallonTheme' app/src/main/AndroidManifest.xml
 
       - name: Compilar y firmar
         working-directory: android

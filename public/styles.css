@@ -578,3 +578,14 @@ html.forzar-movil .panel.chat-shell { height: calc(var(--app-h, 100dvh) - 150px 
 .dm-form { display: flex; gap: 6px; margin: 0; padding: 10px; border-top: 1px solid var(--line); }
 .dm-form input { flex: 1; border-radius: 99px; }
 .dm-form button { border-radius: 99px; }
+
+/* ---------- «HOLA MOTERO» AL ABRIR ---------- */
+.hola-motero { display: none; }
+.hola-motero.visible {
+  display: grid; place-items: center; position: fixed; inset: 0; z-index: 99998; background: #fff;
+  transition: opacity .45s;
+}
+.hola-motero img { width: min(78vw, 440px); height: auto; animation: holaEntra .5s ease-out; }
+.hola-motero.fuera { opacity: 0; pointer-events: none; }
+@keyframes holaEntra { from { transform: scale(.85) translateX(-8%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hola-motero img { animation: none; } }
