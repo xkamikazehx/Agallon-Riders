@@ -49,45 +49,15 @@
 
 <body>
 
-  <!-- PANTALLA DE CARGA: solo la primera vez que se abre la app -->
-  <div id="pantallaCarga">
-    <video id="videoIntro" muted playsinline preload="auto"></video>
-    <button id="saltarIntro" type="button">SALTAR</button>
-  </div>
-  <script>
-    (function () {
-      var CLAVE = "agallon_intro_vista";
-      var pantalla = document.getElementById("pantallaCarga");
-      var visto = false;
-      try { visto = localStorage.getItem(CLAVE) === "1"; } catch (e) {}
-      if (visto) { pantalla.remove(); return; }
-      var video = document.getElementById("videoIntro");
-      var terminado = false;
-      function terminarIntro() {
-        if (terminado) return;
-        terminado = true;
-        try { localStorage.setItem(CLAVE, "1"); } catch (e) {}
-        video.pause();
-        pantalla.classList.add("fuera");
-        setTimeout(function () { pantalla.remove(); }, 400);
-      }
-      video.addEventListener("ended", terminarIntro);
-      video.addEventListener("error", terminarIntro);
-      document.getElementById("saltarIntro").addEventListener("click", terminarIntro);
-      video.src = "./video.mp4";
-      video.play().catch(function () {});
-      setTimeout(terminarIntro, 12000);
-    })();
-  </script>
 
-  <!-- «HOLA MOTERO» al abrir la app (una vez por sesión; no coincide con el vídeo de la primera vez) -->
+  <!-- «HOLA MOTERO» al abrir la app (una vez por sesión) -->
   <div id="holaMotero" class="hola-motero" aria-hidden="true"><img src="hola-motero.png" alt=""></div>
   <script>
     (function () {
       var el = document.getElementById("holaMotero");
-      var visto = false, intro = !!document.getElementById("pantallaCarga");
+      var visto = false;
       try { visto = sessionStorage.getItem("agallon_hola") === "1"; sessionStorage.setItem("agallon_hola", "1"); } catch (e) {}
-      if (visto || intro) { el.remove(); return; }
+      if (visto) { el.remove(); return; }
       el.classList.add("visible");
       setTimeout(function () { el.classList.add("fuera"); setTimeout(function () { el.remove(); }, 450); }, 1300);
     })();

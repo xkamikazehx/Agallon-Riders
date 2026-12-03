@@ -70,19 +70,6 @@ button:focus-visible, .btn:focus-visible, a:focus-visible { outline: 3px solid #
 
 .hidden { display: none !important; }
 
-/* ---------- PANTALLA DE INTRO ---------- */
-#pantallaCarga {
-  position: fixed; inset: 0; z-index: 99999; background: #fff;
-  display: flex; align-items: center; justify-content: center;
-  transition: opacity .4s;
-}
-#pantallaCarga.fuera { opacity: 0; pointer-events: none; }
-#videoIntro { width: 100%; height: 100%; object-fit: cover; }
-#saltarIntro {
-  position: absolute; bottom: calc(30px + env(safe-area-inset-bottom)); right: 20px;
-  background: #fffd; color: var(--ink); border: 1.5px solid var(--ink);
-}
-
 /* ---------- CABECERA ---------- */
 .topbar {
   display: flex; align-items: center; gap: 12px;

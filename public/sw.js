@@ -1,6 +1,6 @@
 // Service worker de AGALLON RIDERS.
 // Sube el número de versión cada vez que publiques cambios para renovar la caché.
-const CACHE_NAME = "agallon-riders-v10";
+const CACHE_NAME = "agallon-riders-v11";
 
 const APP_FILES = [
   "./",
@@ -50,7 +50,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return; // los datos del club siempre van a la red
-  if (url.pathname.endsWith(".mp4")) return; // el vídeo de intro no se guarda
 
   event.respondWith(
     fetch(event.request)
