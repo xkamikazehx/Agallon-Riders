@@ -1,45 +1,120 @@
-# AGALLON RIDERS — proyecto inicial
+# AGALLON RIDERS — versión 2 (Cloudflare)
 
-Este paquete contiene una primera base funcional para una aplicación web instalable (PWA) conectada a Supabase.
+App del club: web instalable (PWA) + APK de Android, todo alojado en **Cloudflare** (gratis).
+Ya no usa Supabase.
 
-## Incluye
-- Registro e inicio de sesión por correo y contraseña.
-- Perfil público para miembros registrados.
-- Añadir motos y fotos.
-- Crear rutas, ver calendario y apuntarse/cancelar inscripción.
-- Ranking: 1 punto por asistencia confirmada.
-- Centro inicial de notificaciones.
-- Esquema SQL con políticas RLS de partida.
+## Qué incluye
+- **Inicio** con tu usuario, tus puntos, avisos pendientes, la próxima ruta y un menú con todas las secciones.
+- **Mi garaje**: motos con foto y **mantenimiento de aceite, rueda delantera y rueda trasera**, con aviso
+  cuando toca (en el inicio, en Avisos y como notificación del móvil con la app abierta).
+- **Rutas**: calendario, apuntarse, editar/borrar y confirmar asistencia con casillas.
+- **Navegación**: mapa con tu posición, velocímetro y botones a Google Maps / Waze.
+- **Chat del club** con frases rápidas, emojis y compartir ubicación.
+- **Minijuego** «Esquiva las bicis» con ranking.
+- **Ranking**, perfiles públicos con garaje y **Avisos** del club.
+- **Administración**: contraseñas temporales para quien la olvide, nombrar administradores e importar
+  los datos de la app antigua.
 
-## Importante antes de usarlo
-Es una versión inicial de desarrollo. No la publiques para usuarios reales hasta probar todos los permisos y completar la lógica de notificaciones, confirmación de asistencia y gestión de imágenes. Las notificaciones push del sistema operativo todavía no están implementadas; el centro de avisos interno es una primera versión.
+## Cómo está hecho
+| Carpeta / archivo | Para qué sirve |
+|---|---|
+| `public/` | La web: `index.html`, estilos, módulos JS, iconos, vídeo |
+| `worker/index.js` | El servidor (API en `/api/...`): cuentas, motos, rutas, chat, etc. |
+| `worker/schema.js` | Tablas de la base de datos (se crean solas) |
+| `wrangler.jsonc` | Configuración de Cloudflare (Worker + base de datos D1) |
+| `android/` y `.github/workflows/apk.yml` | Generación de la APK |
 
-## Paso 1: crear Supabase
-1. Entra en https://supabase.com/ y crea un proyecto.
-2. Guarda de forma segura la contraseña de la base de datos.
-3. En el proyecto, abre SQL Editor.
-4. Copia todo `schema.sql`, pégalo en una consulta nueva y ejecútalo.
-5. En Project Settings / API (o Data API), copia la Project URL y la clave publicable/anon.
+- **Base de datos:** Cloudflare D1. Se crea sola en la primera publicación y las tablas se crean
+  solas al arrancar.
+- **Fotos:** se reducen en el móvil (máx. 1280 px) y se guardan en la propia D1.
+- **Cuentas:** correo y contraseña (cifrada con PBKDF2). Sesión de 60 días en una cookie segura.
+  Tras 8 intentos fallidos se bloquea 15 minutos.
+- **El primer usuario que se registre será administrador.** Regístrate tú el primero.
+- **Novedades:** la app comprueba cada 20 s si hay cambios, y el chat cada 4 s mientras está abierto.
 
-## Paso 2: conectar la aplicación
-1. Abre `app.js` con un editor de texto.
-2. Sustituye:
-   - `PEGA_AQUI_LA_URL_DE_SUPABASE`
-   - `PEGA_AQUI_LA_CLAVE_PUBLICABLE`
-3. No pegues nunca la clave `service_role` en el frontend.
+## 1. Publicar en Cloudflare (una sola vez)
+1. Entra en https://dash.cloudflare.com con la cuenta donde está ahora la web
+   (la de `agallon-riders.crespo94fad.workers.dev`).
+2. **Workers & Pages** → abre el Worker **agallon-riders** → **Settings** → **Build** →
+   **Connect** a GitHub y elige el repositorio `xkamikazehx/Agallon-Riders`, rama `main`.
+   - Build command: *(vacío)*
+   - Deploy command: `npx wrangler deploy`
+   (Si no existiera el Worker: **Create** → **Import a repository** y el mismo repositorio.)
+3. A partir de ahí, **cada cambio que entre en `main` se publica solo**. En la primera publicación
+   Cloudflare crea la base de datos `agallon-riders-db`.
+4. Abre la web, pulsa **Crear cuenta** y regístrate: serás el administrador.
 
-## Paso 3: configurar autenticación
-1. En Supabase, abre Authentication > URL Configuration.
-2. Configura la URL del sitio cuando sepas dónde vas a publicarlo.
-3. En Authentication > Providers, comprueba que Email está activado.
-4. Durante las pruebas, puedes ajustar la confirmación por correo; para producción es preferible mantenerla activada.
+Cada vez que cambies archivos de `public/`, sube el número de `CACHE_NAME` en `public/sw.js`
+(por ejemplo `v4` → `v5`) para que los móviles cojan la versión nueva.
 
-## Paso 4: probar localmente
-No abras `index.html` directamente con doble clic, porque los módulos JavaScript pueden bloquearse. Usa un servidor local, por ejemplo la extensión Live Server de Visual Studio Code, o publica los archivos en un hosting HTTPS.
+## 2. Contraseñas olvidadas
+No se envían correos. Un administrador entra en **Mi perfil → Administración**, pulsa
+**Contraseña temporal** junto al rider y se la pasa (WhatsApp, en persona…). Al entrar con ella,
+la app le obliga a elegir una nueva.
 
-## Notas funcionales
-- El ranking se calcula desde la tabla `attendance`: cada combinación única usuario+ruta vale un punto.
-- En esta primera versión, solo quien creó la ruta puede confirmar sus asistentes.
-- Los avisos internos son una base inicial. El envío real de push requiere implementar un servicio seguro (por ejemplo Edge Function) y registrar permisos/suscripciones del dispositivo.
-- El SQL aplica políticas RLS iniciales, pero deben probarse con cuentas distintas antes de abrir el registro al público.
-- Las fotos se guardan en buckets públicos; por tanto, cualquier persona que obtenga la URL podría verlas. No subas imágenes privadas.
+## 3. Recuperar los datos de la app antigua (Supabase) — opcional
+El proyecto de Supabase está pausado. Para sacar los datos hay que reactivarlo un momento:
+1. En Supabase, pausa **temporalmente** otro de tus proyectos gratuitos y reactiva el de Agallon.
+2. En su **SQL Editor** ejecuta esta consulta y descarga el resultado como `agallon-export.json`:
+   ```sql
+   select json_build_object(
+     'users', (select json_agg(json_build_object(
+         'id', u.id, 'email', u.email, 'password_hash', u.encrypted_password,
+         'display_name', p.display_name, 'bio', p.bio, 'birth_date', p.birth_date,
+         'is_admin', false, 'created_at', p.created_at))
+       from auth.users u join public.profiles p on p.id = u.id),
+     'bikes', (select json_agg(b) from public.bikes b),
+     'routes', (select json_agg(r) from public.routes r),
+     'route_signups', (select json_agg(s) from public.route_signups s),
+     'attendance', (select json_agg(a) from public.attendance a),
+     'notifications', (select json_agg(n) from public.notifications n)
+   ) as export;
+   ```
+3. Vuelve a pausar Agallon en Supabase y reactiva tu otro proyecto.
+4. En la app nueva, como administrador: **Mi perfil → Administración → Importar datos** y elige el archivo.
+
+Los miembros conservan su contraseña de siempre (se convierte al nuevo formato al entrar por primera vez).
+Si alguno ya se había registrado en la app nueva con el mismo correo, sus datos antiguos pasan a su cuenta.
+Las fotos antiguas no se recuperan: hay que volver a subirlas.
+Cuando todo esté bien, puedes borrar el proyecto de Supabase (Settings → General → Delete project).
+
+## 4. APK de Android
+La APK (hecha con PWABuilder, identificador `com.agallonriders.app`) **abre la web**, así que
+todo lo que se publica en la web le llega solo. Solo hace falta una APK nueva para cambiar el
+**icono o el nombre** de la app en el móvil.
+
+Las APK nuevas se generan en GitHub (**Actions → Generar APK → Run workflow**) y quedan en
+`public/Agallon-Riders.apk` (lo que descarga el botón de la web) y en **Releases**:
+https://github.com/xkamikazehx/Agallon-Riders/releases/latest/download/Agallon-Riders.apk
+
+**Hay que firmarlas con la misma llave que la APK actual** (`agallon-riders-release.jks`); si no,
+Android no deja instalarla encima. La primera vez, crea estos secretos en GitHub →
+*Settings → Secrets and variables → Actions → New repository secret*:
+
+| Secreto | Valor |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | el archivo `.jks` convertido a texto (ver abajo) |
+| `ANDROID_KEYSTORE_PASSWORD` | la contraseña del `.jks` |
+| `ANDROID_KEY_PASSWORD` | la contraseña de la clave (normalmente la misma) |
+| `ANDROID_KEY_ALIAS` | el alias de la clave |
+
+En Windows, en PowerShell dentro de la carpeta del `.jks`:
+```powershell
+# Convertir la llave a texto (copia el contenido de llave.txt en el secreto ANDROID_KEYSTORE_BASE64)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("agallon-riders-release.jks")) | Set-Content llave.txt
+# Ver el alias (te pedirá la contraseña; busca la línea "Alias name" / "Nombre de alias")
+keytool -list -keystore agallon-riders-release.jks
+```
+Borra `llave.txt` después de pegarlo. **Guarda una copia del `.jks` y sus contraseñas fuera del
+ordenador** (por ejemplo en un USB o un gestor de contraseñas): si se pierde, no se podrá actualizar la app.
+Nunca subas el `.jks` al repositorio.
+
+## Desarrollo en tu ordenador (opcional)
+```bash
+npm install
+npx wrangler dev      # abre http://localhost:8787 con una base de datos local
+```
+
+## Límites del plan gratuito de Cloudflare
+100.000 peticiones al día y 5 GB de base de datos: de sobra para un club. Las notificaciones con la app
+cerrada (push) quedan para una siguiente fase.

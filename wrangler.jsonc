@@ -1,0 +1,19 @@
+{
+  // AGALLON RIDERS: un Worker que sirve la web (carpeta public) y la API (/api/...).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agallon-riders",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Base de datos D1. Sin "database_id": Cloudflare la crea sola en la primera publicación.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "agallon-riders-db" }
+  ],
+  "observability": { "enabled": true }
+}

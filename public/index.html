@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="AGALLON RIDERS: comunidad motera, rutas, garaje, chat y ranking.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Agallon Riders">
+    <link rel="stylesheet" href="styles.css">
+  <title>AGALLON RIDERS</title>
+</head>
+
+<body>
+
+  <!-- PANTALLA DE CARGA: solo la primera vez que se abre la app -->
+  <div id="pantallaCarga">
+    <video id="videoIntro" muted playsinline preload="auto"></video>
+    <button id="saltarIntro" type="button">SALTAR</button>
+  </div>
+  <script>
+    (function () {
+      var CLAVE = "agallon_intro_vista";
+      var pantalla = document.getElementById("pantallaCarga");
+      var visto = false;
+      try { visto = localStorage.getItem(CLAVE) === "1"; } catch (e) {}
+      if (visto) { pantalla.remove(); return; }
+      var video = document.getElementById("videoIntro");
+      var terminado = false;
+      function terminarIntro() {
+        if (terminado) return;
+        terminado = true;
+        try { localStorage.setItem(CLAVE, "1"); } catch (e) {}
+        video.pause();
+        pantalla.classList.add("fuera");
+        setTimeout(function () { pantalla.remove(); }, 400);
+      }
+      video.addEventListener("ended", terminarIntro);
+      video.addEventListener("error", terminarIntro);
+      document.getElementById("saltarIntro").addEventListener("click", terminarIntro);
+      video.src = "./video.mp4";
+      video.play().catch(function () {});
+      setTimeout(terminarIntro, 12000);
+    })();
+  </script>
+
+  <!-- CABECERA -->
+  <header class="topbar">
+    <a href="#inicio" data-go="inicio" aria-label="Inicio"><img class="brand-logo" src="logo.png" alt="AGALLON RIDERS" width="102" height="46"></a>
+    <small class="tagline">RUTAS · COMPAÑERISMO · AVENTURA</small>
+    <div class="header-actions">
+      <button id="bellBtn" class="icon-btn signed-only" data-go="avisos" aria-label="Avisos">🔔<span class="badge notice-unread hidden">0</span></button>
+      <button id="meBtn" class="icon-btn signed-only" data-go="perfil" aria-label="Mi perfil"></button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- INICIO DE SESIÓN -->
+    <section id="authView" class="panel auth-panel">
+      <p class="eyebrow">BIENVENIDO AL CLUB</p>
+      <h1>Tu próxima aventura empieza aquí.</h1>
+      <p class="muted">Regístrate para crear tu perfil, meter tus motos en el garaje, apuntarte a rutas y hablar con el club.</p>
+
+      <form id="authForm">
+        <label>
+          Correo electrónico
+          <input id="email" type="email" autocomplete="email" required>
+        </label>
+        <label>
+          Contraseña
+          <span class="password-field">
+            <input id="password" type="password" minlength="6" autocomplete="current-password" required>
+            <button type="button" id="togglePassword" aria-label="Mostrar contraseña" aria-pressed="false">👁️</button>
+          </span>
+        </label>
+        <div class="button-row">
+          <button type="submit">Entrar</button>
+          <button type="button" id="signupBtn" class="secondary">Crear cuenta</button>
+        </div>
+        <button type="button" id="forgotBtn" class="link" style="justify-self:start">He olvidado mi contraseña</button>
+      </form>
+
+      <p id="authMessage" class="message" role="status"></p>
+    </section>
+
+    <!-- DESCARGAS: solo en la web y sin sesión iniciada -->
+    <section id="downloadSection" class="download-section hidden">
+      <p class="eyebrow">LLEVA EL CLUB CONTIGO</p>
+      <h2>Descargar AGALLON RIDERS</h2>
+      <p>Accede a tu comunidad motera desde el móvil o el ordenador.</p>
+      <div class="download-grid">
+        <article class="download-card">
+          <h3>🤖 Android</h3>
+          <p>Descarga el archivo APK e instala la aplicación en tu teléfono Android.</p>
+          <a class="btn download-button" href="./Agallon-Riders.apk" download="Agallon-Riders.apk">DESCARGAR APK</a>
+          <p class="download-note">Si Android te lo pide, permite instalar aplicaciones desde el navegador. Descarga la app solo desde este enlace oficial.</p>
+        </article>
+        <article class="download-card">
+          <h3>🍎 iPhone / iOS</h3>
+          <p>Añade AGALLON RIDERS a tu pantalla de inicio desde Safari.</p>
+          <ol class="install-steps">
+            <li>Abre esta página en Safari.</li>
+            <li>Pulsa el botón Compartir.</li>
+            <li>Elige «Añadir a pantalla de inicio».</li>
+            <li>Pulsa «Añadir».</li>
+          </ol>
+          <p class="download-note">El iPhone no instala APK: esto crea un acceso a la app web, que funciona igual.</p>
+        </article>
+        <article class="download-card">
+          <h3>💻 Ordenador</h3>
+          <p>Úsala directamente desde el navegador. En Chrome o Edge también puedes instalarla con el icono de la barra de direcciones.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- APLICACIÓN -->
+    <section id="appView" class="hidden">
+
+      <!-- INICIO: usuario + menú -->
+      <section id="tab-inicio" class="tab-content">
+        <div id="homeUser" class="panel home-user"></div>
+
+        <div class="home-grid">
+          <div id="homeAlerts" class="panel alerts-panel hidden">
+            <p class="eyebrow">🔧 MANTENIMIENTO PENDIENTE</p>
+            <div id="homeAlertsList"></div>
+          </div>
+          <div id="homeNextRoute" class="panel next-route"></div>
+        </div>
+
+        <nav class="menu-grid" aria-label="Menú principal">
+          <button class="menu-tile" data-go="garaje"><span class="tile-icon">🏍️</span><strong>Mi garaje</strong><small>Tus motos, aceite y ruedas</small><span class="badge garage-due hidden">0</span></button>
+          <button class="menu-tile" data-go="rutas"><span class="tile-icon">📅</span><strong>Rutas</strong><small>Calendario y salidas del club</small></button>
+          <button class="menu-tile" data-go="mapa"><span class="tile-icon">🧭</span><strong>Navegación</strong><small>Mapa, GPS y velocímetro</small></button>
+          <button class="menu-tile" data-go="chat"><span class="tile-icon">💬</span><strong>Chat del club</strong><small>Habla con los riders</small><span class="badge chat-unread hidden">0</span></button>
+          <button class="menu-tile" data-go="juego"><span class="tile-icon">🎮</span><strong>Minijuego</strong><small>Esquiva las bicis</small></button>
+          <button class="menu-tile" data-go="ranking"><span class="tile-icon">🏆</span><strong>Ranking</strong><small>Quién rueda más</small></button>
+          <button class="menu-tile" data-go="avisos"><span class="tile-icon">🔔</span><strong>Avisos</strong><small>Novedades del club</small><span class="badge notice-unread hidden">0</span></button>
+          <button class="menu-tile" data-go="perfil"><span class="tile-icon">👤</span><strong>Mi perfil</strong><small>Foto, nombre y cuenta</small></button>
+        </nav>
+      </section>
+
+      <!-- GARAJE -->
+      <section id="tab-garaje" class="tab-content hidden">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">MI GARAJE</p>
+            <h2>Mis motos</h2>
+            <p class="muted tiny">Registra cada cambio de aceite y de ruedas y te avisamos cuando toque el siguiente.</p>
+          </div>
+          <div class="button-row">
+            <button id="enableNotifications" class="ghost small">🔔 Activar notificaciones</button>
+            <button id="showBikeForm">+ Añadir moto</button>
+          </div>
+        </div>
+
+        <form id="bikeForm" class="panel form-grid hidden">
+          <label>Marca
+            <input id="bikeBrand" required maxlength="80" placeholder="Ej. KTM">
+          </label>
+          <label>Modelo
+            <input id="bikeModel" required maxlength="100" placeholder="Ej. EXC">
+          </label>
+          <label>Cilindrada (cc)
+            <input id="bikeCc" type="number" min="1" max="3000" inputmode="numeric" placeholder="Ej. 300">
+          </label>
+          <label>Año
+            <input id="bikeYear" type="number" min="1950" max="2100" inputmode="numeric" placeholder="Ej. 2024">
+          </label>
+          <label class="full">Descripción / modificaciones
+            <textarea id="bikeDescription" rows="2" maxlength="1000"></textarea>
+          </label>
+          <label class="full">Foto de la moto (se reduce sola para que ocupe poco)
+            <input id="bikePhoto" type="file" accept="image/*">
+          </label>
+          <div class="full"><button type="submit">Guardar moto</button></div>
+        </form>
+
+        <div id="bikesList" class="card-grid"></div>
+      </section>
+
+      <!-- RUTAS -->
+      <section id="tab-rutas" class="tab-content hidden">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">CALENDARIO COMPARTIDO</p>
+            <h2>Próximas rutas</h2>
+          </div>
+          <button id="showRouteForm">+ Añadir ruta</button>
+        </div>
+        <div id="routesList" class="card-grid"><div class="panel muted">Cargando rutas…</div></div>
+        <details id="pastRoutesBlock" class="past-block hidden">
+          <summary>Rutas de los últimos 30 días</summary>
+          <p class="muted tiny">El organizador (o un administrador) confirma aquí quién fue para que sume puntos.</p>
+          <div id="pastRoutesList" class="card-grid"></div>
+        </details>
+      </section>
+
+      <!-- NAVEGACIÓN -->
+      <section id="tab-mapa" class="tab-content hidden">
+        <p class="eyebrow">NAVEGACIÓN</p>
+        <h2>En ruta</h2>
+        <div class="dash">
+          <div class="speedo"><span>KM/H</span><strong id="speedValue">--</strong></div>
+          <div><span>VELOCIDAD MÁX.</span><strong id="maxValue">0</strong></div>
+          <div><span>KM RECORRIDOS</span><strong id="tripValue">0.0</strong></div>
+        </div>
+        <div id="mapBox" role="region" aria-label="Mapa"></div>
+        <div class="map-tools">
+          <span id="gpsStatus" class="muted tiny">Abriendo GPS…</span>
+          <button id="mapFollow" class="ghost small active">📍 Seguirme</button>
+          <button id="keepAwake" class="ghost small">💡 Pantalla encendida</button>
+          <button id="tripReset" class="ghost small">↺ Reiniciar contador</button>
+        </div>
+        <p class="eyebrow">NAVEGAR A UNA RUTA</p>
+        <div id="navRoutes"></div>
+        <p class="muted tiny">⚠️ No manipules el móvil mientras conduces. El velocímetro es orientativo.</p>
+      </section>
+
+      <!-- CHAT -->
+      <section id="tab-chat" class="tab-content hidden">
+        <div class="panel chat-shell">
+          <div class="chat-head">
+            <span style="font-size:1.6rem">🏍️</span>
+            <div><h2>Chat del club</h2><small>Todos los riders de Agallon</small></div>
+          </div>
+          <div id="chatMessages" aria-live="polite"></div>
+          <div id="chatQuick" class="chat-quick" aria-label="Frases rápidas"></div>
+          <div id="chatEmoji" class="chat-emoji hidden" aria-label="Emojis"></div>
+          <form id="chatForm" autocomplete="off">
+            <button type="button" id="chatEmojiToggle" class="icon-btn" aria-label="Emojis">😎</button>
+            <button type="button" id="chatLocation" class="icon-btn" aria-label="Compartir mi ubicación">📍</button>
+            <input id="chatInput" maxlength="500" placeholder="Escribe al club…" aria-label="Mensaje">
+            <button type="submit">Enviar</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- MINIJUEGO -->
+      <section id="tab-juego" class="tab-content hidden">
+        <p class="eyebrow">MINIJUEGO</p>
+        <h2>Esquiva las bicis</h2>
+        <div class="game-layout">
+          <div class="game-wrap">
+            <canvas id="gameCanvas" aria-label="Juego: esquiva las bicicletas con tu moto"></canvas>
+            <div id="gameOverlay" class="game-overlay">
+              <h2 id="gameOverlayTitle">🏍️ Esquiva las bicis</h2>
+              <p id="gameOverlayText"></p>
+              <button id="gameStart">Arrancar</button>
+            </div>
+          </div>
+          <div class="panel">
+            <p class="eyebrow">TU RÉCORD</p>
+            <h2><span id="gameBest">0</span> m</h2>
+            <p class="eyebrow">TOP 10 DEL CLUB</p>
+            <ol id="gameLeaderboard" class="leaderboard"></ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- RANKING -->
+      <section id="tab-ranking" class="tab-content hidden">
+        <p class="eyebrow">ASISTENCIAS CONFIRMADAS</p>
+        <h2>Ranking de riders</h2>
+        <p class="muted">Cada ruta completada = 1 punto. Apuntarse no suma: el organizador confirma la asistencia cuando termina la ruta. Pulsa en un rider para ver su perfil y su garaje.</p>
+        <div id="rankingList" class="panel ranking"></div>
+      </section>
+
+      <!-- PERFIL -->
+      <section id="tab-perfil" class="tab-content hidden">
+        <p class="eyebrow">TU IDENTIDAD EN EL CLUB</p>
+        <h2>Mi perfil</h2>
+        <form id="profileForm" class="panel form-grid">
+          <div class="full profile-avatar-row">
+            <span id="profileAvatar"></span>
+            <label>Foto de perfil
+              <input id="profilePhoto" type="file" accept="image/*">
+            </label>
+          </div>
+          <label>Nombre o apodo
+            <input id="profileName" required maxlength="80" placeholder="Tu nombre de rider">
+          </label>
+          <label>Fecha de nacimiento (privada, solo la ves tú)
+            <input id="profileBirth" type="date">
+          </label>
+          <label class="full">Biografía
+            <textarea id="profileBio" rows="3" maxlength="500" placeholder="Cuéntales algo a los demás riders..."></textarea>
+          </label>
+          <div class="full"><button type="submit">Guardar perfil</button></div>
+        </form>
+        <div class="panel">
+          <p class="muted tiny">Has entrado como <b id="profileEmail"></b></p>
+          <div class="button-row">
+            <button id="changePasswordBtn" class="ghost">🔒 Cambiar contraseña</button>
+            <button id="logoutBtn" class="ghost danger">Cerrar sesión</button>
+          </div>
+        </div>
+        <div id="adminPanel" class="panel hidden" style="margin-top:14px">
+          <p class="eyebrow">🛠️ ADMINISTRACIÓN</p>
+          <h3>Miembros del club</h3>
+          <p class="muted tiny">Si alguien olvida su contraseña, genérale una temporal y pásasela. También puedes nombrar a otros administradores.</p>
+          <ul id="adminUsers" class="admin-users"></ul>
+          <details style="margin-top:12px">
+            <summary>Importar datos de la app antigua (Supabase)</summary>
+            <p class="muted tiny">Elige el archivo <b>agallon-export.json</b> que se obtiene con las instrucciones del LEEME. Solo hace falta una vez.</p>
+            <div class="button-row">
+              <input id="importFile" type="file" accept="application/json,.json">
+              <button id="importBtn" class="secondary small">Importar</button>
+            </div>
+          </details>
+        </div>
+        <p class="muted tiny" style="margin-top:14px">Tu nombre, biografía, foto, motos y puntos son visibles para los miembros registrados. El mantenimiento de tus motos y tu fecha de nacimiento solo los ves tú.</p>
+      </section>
+
+      <!-- AVISOS -->
+      <section id="tab-avisos" class="tab-content hidden">
+        <p class="eyebrow">NOVEDADES DEL CLUB</p>
+        <h2>Avisos</h2>
+        <div id="avisosMaintenance" class="panel alerts-panel hidden" style="margin-bottom:14px">
+          <p class="eyebrow">🔧 TU MANTENIMIENTO</p>
+          <div id="avisosMaintenanceList"></div>
+        </div>
+        <form id="adminNoticeForm" class="panel form-grid hidden">
+          <label class="full">Título del aviso
+            <input id="noticeTitle" required maxlength="120" placeholder="Ej. Cena de fin de temporada">
+          </label>
+          <label class="full">Mensaje
+            <textarea id="noticeBody" rows="2" maxlength="1000"></textarea>
+          </label>
+          <div class="full"><button type="submit">Publicar aviso para todo el club</button></div>
+        </form>
+        <div id="notificationsList" class="panel"></div>
+      </section>
+
+      <p id="appMessage" class="message toast" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <!-- BARRA INFERIOR -->
+  <nav class="bottom-nav" aria-label="Secciones">
+    <button data-go="inicio"><span class="nav-icon">🏠</span>Inicio</button>
+    <button data-go="garaje"><span class="nav-icon">🏍️</span>Garaje<span class="badge garage-due hidden">0</span></button>
+    <button data-go="rutas"><span class="nav-icon">📅</span>Rutas</button>
+    <button data-go="mapa"><span class="nav-icon">🧭</span>Navegar</button>
+    <button data-go="chat"><span class="nav-icon">💬</span>Chat<span class="badge chat-unread hidden">0</span></button>
+    <button data-go="juego"><span class="nav-icon">🎮</span>Juego</button>
+  </nav>
+
+  <footer>AGALLON RIDERS <span>·</span> Hecho para salir a rodar.</footer>
+
+  <!-- VENTANA: CREAR / EDITAR RUTA -->
+  <dialog id="routeDialog" aria-labelledby="routeFormTitle">
+    <form id="routeForm" class="form-grid">
+      <h2 id="routeFormTitle" class="full">Nueva ruta</h2>
+      <label class="full">Nombre de la ruta
+        <input id="routeTitle" required maxlength="100" placeholder="Ej. Vuelta por la montaña">
+      </label>
+      <label>Fecha y hora
+        <input id="routeDate" type="datetime-local" required>
+      </label>
+      <label>Dificultad
+        <select id="routeDifficulty">
+          <option>Fácil</option>
+          <option selected>Media</option>
+          <option>Alta</option>
+        </select>
+      </label>
+      <label>Punto de encuentro
+        <input id="routeLocation" required maxlength="160" placeholder="Dirección o lugar de salida">
+      </label>
+      <label>Destino
+        <input id="routeDestination" maxlength="160" placeholder="Destino (opcional)">
+      </label>
+      <label class="full">Descripción
+        <textarea id="routeDescription" rows="3" maxlength="1500" placeholder="Detalles, recomendaciones, tipo de terreno..."></textarea>
+      </label>
+      <p id="routeMessage" class="message full" role="status"></p>
+      <div class="button-row full">
+        <button type="submit" id="routeSubmit">Publicar ruta</button>
+        <button type="button" class="secondary" data-close="routeDialog">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- VENTANA: REGISTRAR MANTENIMIENTO -->
+  <dialog id="maintenanceDialog" aria-labelledby="maintenanceTitle">
+    <form id="maintenanceForm" class="form-grid">
+      <h2 id="maintenanceTitle" class="full">🔧 Registrar mantenimiento</h2>
+      <label class="full">Moto
+        <select id="maintenanceBike" required></select>
+      </label>
+      <label>¿Qué has cambiado?
+        <select id="maintenanceKind" required></select>
+      </label>
+      <label>Fecha del cambio
+        <input id="maintenanceDate" type="date" required>
+      </label>
+      <label>Kilómetros (opcional)
+        <input id="maintenanceKm" type="number" min="0" max="2000000" inputmode="numeric" placeholder="Ej. 15200">
+      </label>
+      <label>Avisarme dentro de (meses)
+        <input id="maintenanceMonths" type="number" min="1" max="120" required>
+      </label>
+      <label class="full">Notas (opcional)
+        <input id="maintenanceNotes" maxlength="300" placeholder="Ej. Aceite 10W40, neumático Michelin">
+      </label>
+      <label class="full check-inline">
+        <input id="maintenanceRemind" type="checkbox" checked> Avisarme cuando toque el siguiente cambio
+      </label>
+      <p id="maintenanceMessage" class="message full" role="status"></p>
+      <div class="button-row full">
+        <button type="submit">Guardar</button>
+        <button type="button" class="secondary" data-close="maintenanceDialog">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- VENTANA: CONFIRMAR ASISTENCIA -->
+  <dialog id="attendanceDialog" aria-labelledby="attendanceTitle">
+    <form id="attendanceForm">
+      <h2 id="attendanceTitle">¿Quién vino a la ruta?</h2>
+      <p id="attendanceRouteName" class="muted tiny"></p>
+      <p class="muted tiny">Marca a los riders que completaron la ruta. Cada uno suma 1 punto.</p>
+      <div id="attendanceList" class="check-list"></div>
+      <p id="attendanceMessage" class="message" role="status"></p>
+      <div class="button-row">
+        <button type="submit">Guardar asistencia</button>
+        <button type="button" class="secondary" data-close="attendanceDialog">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- VENTANA: PERFIL DE UN RIDER -->
+  <dialog id="riderDialog" aria-label="Perfil del rider">
+    <div id="riderBody"></div>
+    <div class="button-row" style="margin-top:14px"><button type="button" class="secondary" data-close="riderDialog">Cerrar</button></div>
+  </dialog>
+
+  <!-- VENTANA: CAMBIAR CONTRASEÑA -->
+  <dialog id="passwordDialog" aria-labelledby="passwordTitle">
+    <form id="passwordForm">
+      <h2 id="passwordTitle">Cambiar contraseña</h2>
+      <p id="passwordIntro" class="muted tiny"></p>
+      <label>Contraseña actual (o la temporal)
+        <input id="currentPassword" type="password" autocomplete="current-password" required>
+      </label>
+      <label>Nueva contraseña
+        <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <label>Repite la nueva contraseña
+        <input id="newPassword2" type="password" minlength="6" autocomplete="new-password" required>
+      </label>
+      <p id="passwordMessage" class="message" role="status"></p>
+      <div class="button-row">
+        <button type="submit">Guardar contraseña</button>
+        <button type="button" id="passwordCancel" class="secondary" data-close="passwordDialog">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- VENTANA: CONTRASEÑA TEMPORAL GENERADA POR UN ADMIN -->
+  <dialog id="tempPasswordDialog" aria-labelledby="tempPasswordTitle">
+    <h2 id="tempPasswordTitle">🔑 Contraseña temporal</h2>
+    <p>Pásale esta contraseña a <b id="tempPasswordName"></b>. Al entrar con ella, la app le pedirá elegir una nueva.</p>
+    <p class="temp-password" id="tempPasswordValue"></p>
+    <p class="muted tiny">Por seguridad no se volverá a mostrar. Si se pierde, genera otra.</p>
+    <div class="button-row">
+      <button type="button" id="copyTempPassword">Copiar</button>
+      <button type="button" class="secondary" data-close="tempPasswordDialog">Cerrar</button>
+    </div>
+  </dialog>
+
+  <!-- MOSTRAR / OCULTAR CONTRASEÑA -->
+  <script>
+    (function () {
+      var input = document.getElementById("password");
+      var boton = document.getElementById("togglePassword");
+      boton.addEventListener("click", function () {
+        var mostrar = input.type === "password";
+        input.type = mostrar ? "text" : "password";
+        boton.textContent = mostrar ? "🙈" : "👁️";
+        boton.setAttribute("aria-label", mostrar ? "Ocultar contraseña" : "Mostrar contraseña");
+        boton.setAttribute("aria-pressed", String(mostrar));
+      });
+    })();
+  </script>
+
+  <script type="module" src="app.js"></script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function (error) {
+          console.error("Error al registrar el service worker:", error);
+        });
+      });
+    }
+  </script>
+
+</body>
+</html>
