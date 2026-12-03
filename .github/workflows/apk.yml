@@ -114,6 +114,20 @@ jobs:
           git commit -m "APK $VERSION"
           git push
 
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" Agallon-Riders.apk --clobber
+          else
+            gh release create "$TAG" Agallon-Riders.apk \
+              --title "AGALLON RIDERS $VERSION" \
+              --notes "APK de Android de AGALLON RIDERS, versión $VERSION. Descárgala e instálala en tu móvil Android."
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: Agallon-Riders-${{ inputs.version }}

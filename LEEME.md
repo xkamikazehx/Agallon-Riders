@@ -73,7 +73,9 @@ En GitHub → *Settings → Secrets and variables → Actions* → *New reposito
 
 **Para cada versión nueva:** primero publica la web (paso 2), porque la APK descarga el icono desde
 ella. Después ve a GitHub → *Actions* → **Generar APK** → *Run workflow* e indica la versión.
-En unos minutos, `Agallon-Riders.apk` y `.well-known/assetlinks.json` quedarán actualizados en el repo.
+En unos minutos, `Agallon-Riders.apk` y `.well-known/assetlinks.json` quedarán actualizados en el repo,
+y la APK se publicará también en **Releases** de GitHub con su número de versión. Enlace fijo a la última:
+https://github.com/xkamikazehx/Agallon-Riders/releases/latest/download/Agallon-Riders.apk
 El archivo `assetlinks.json` es el que hace que la app se abra a pantalla completa, sin barra de dirección.
 
 ## Pendiente para una siguiente fase
