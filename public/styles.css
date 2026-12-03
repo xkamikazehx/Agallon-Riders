@@ -355,7 +355,7 @@ dialog form { margin-top: 0; }
 /* ---------- CHAT ---------- */
 .panel.chat-shell {
   display: flex; flex-direction: column;
-  height: calc(100dvh - 210px - var(--nav-h) - env(safe-area-inset-bottom));
+  height: calc(var(--app-h, 100dvh) - 210px - var(--nav-h) - env(safe-area-inset-bottom));
   min-height: 380px; padding: 0; overflow: hidden;
 }
 .chat-head {
@@ -486,7 +486,7 @@ body.signed-in footer { display: none; }
   .topbar { justify-content: space-between; }
   .dash strong { font-size: 1.5rem; }
   .dash .speedo strong { font-size: 2.2rem; }
-  .chat-shell { height: calc(100dvh - 150px - var(--nav-h) - env(safe-area-inset-bottom)); }
+  .panel.chat-shell { height: calc(var(--app-h, 100dvh) - 150px - var(--nav-h) - env(safe-area-inset-bottom)); }
 }
 
 body:not(.signed-in) .signed-only { display: none; }
@@ -503,3 +503,26 @@ body:not(.signed-in) .signed-only { display: none; }
   font: 800 1.6rem/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; text-align: center;
   background: var(--blue-soft); color: var(--blue-dark); border: 2px dashed var(--blue); border-radius: 12px; padding: 14px; user-select: all;
 }
+
+/* ---------- AJUSTE AUTOMÁTICO PARA MÓVILES QUE PIDEN TAMAÑO DE ORDENADOR ----------
+   El script de index.html añade la clase "forzar-movil" cuando un teléfono recibe un ancho
+   de escritorio; estas reglas son las mismas del diseño de móvil. */
+html.forzar-movil .menu-grid { grid-template-columns: repeat(2, 1fr); }
+html.forzar-movil .home-grid { grid-template-columns: 1fr; }
+html.forzar-movil .game-layout { grid-template-columns: 1fr; }
+html.forzar-movil .game-wrap { max-width: 420px; margin: 0 auto; width: 100%; }
+html.forzar-movil main { width: calc(100% - 20px); margin-top: 18px; }
+html.forzar-movil .panel { padding: 16px; }
+html.forzar-movil .home-user { flex-wrap: wrap; }
+html.forzar-movil .home-user .score-card { width: 100%; grid-template-columns: auto 1fr auto; align-items: center; text-align: left; gap: 10px; padding: 10px 14px; }
+html.forzar-movil .home-user .score-card strong { font-size: 1.8rem; text-align: center; }
+html.forzar-movil .avatar.large { width: 60px; height: 60px; }
+html.forzar-movil .form-grid { grid-template-columns: 1fr; }
+html.forzar-movil .full { grid-column: auto; }
+html.forzar-movil .section-heading { align-items: flex-start; flex-direction: column; }
+html.forzar-movil .tagline { display: none; }
+html.forzar-movil .brand-logo { height: 40px; }
+html.forzar-movil .topbar { justify-content: space-between; }
+html.forzar-movil .dash strong { font-size: 1.5rem; }
+html.forzar-movil .dash .speedo strong { font-size: 2.2rem; }
+html.forzar-movil .panel.chat-shell { height: calc(var(--app-h, 100dvh) - 150px - var(--nav-h) - env(safe-area-inset-bottom)); }

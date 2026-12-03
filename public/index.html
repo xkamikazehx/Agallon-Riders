@@ -3,6 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>
+    // Ajuste de seguridad: algunos móviles (modo «sitio de escritorio», navegadores de fábrica…)
+    // dan a la app un ancho de ordenador y todo se ve diminuto. Si un teléfono táctil recibe más
+    // de 700 px de ancho, primero se pide el ancho de móvil; si el navegador lo ignora, se amplía la app.
+    (function () {
+      var MOVIL = 412;
+      function necesitaAjuste() {
+        var tactil = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || navigator.maxTouchPoints > 0;
+        var largo = Math.max(screen.width, screen.height), corto = Math.min(screen.width, screen.height);
+        var telefono = tactil && corto > 0 && largo / corto > 1.75;         // proporción de teléfono, no de tablet
+        var vertical = window.innerHeight > window.innerWidth;              // en horizontal es normal ser ancho
+        return telefono && vertical && window.innerWidth > 700;
+      }
+      function ampliar() {
+        var html = document.documentElement;
+        html.classList.remove("forzar-movil"); html.style.zoom = ""; html.style.removeProperty("--app-h");
+        if (!necesitaAjuste()) return;
+        var z = window.innerWidth / MOVIL;
+        html.style.zoom = z;
+        html.classList.add("forzar-movil");
+        html.style.setProperty("--app-h", (window.innerHeight / z) + "px");
+      }
+      // 1) Pedir al navegador el ancho de móvil.
+      if (necesitaAjuste()) {
+        document.querySelector('meta[name="viewport"]').setAttribute("content", "width=" + MOVIL + ", viewport-fit=cover");
+      }
+      // 2) Si lo ignora y sigue con ancho de ordenador, ampliar la app.
+      requestAnimationFrame(ampliar);
+      var t;
+      window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(ampliar, 150); });
+    })();
+  </script>
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="AGALLON RIDERS: comunidad motera, rutas, garaje, chat y ranking.">
   <link rel="manifest" href="manifest.webmanifest">
