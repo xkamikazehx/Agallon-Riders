@@ -112,6 +112,13 @@ jobs:
           mv tmp.json twa-manifest.json
           bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
 
+      - name: Pantalla de carga «HOLA MOTERO»
+        working-directory: android
+        run: |
+          for d in mdpi:300 hdpi:450 xhdpi:600 xxhdpi:900 xxxhdpi:1200; do
+            cp "splash/splash-${d#*:}.png" "app/src/main/res/drawable-${d%%:*}/splash.png"
+          done
+
       - name: Compilar y firmar
         working-directory: android
         env:
