@@ -4,10 +4,10 @@
 # Cómo usarlo: GitHub > Actions > "Generar APK" > Run workflow.
 #
 # Necesita estos secretos (Settings > Secrets and variables > Actions):
-#   ANDROID_KEYSTORE_BASE64   la llave de firma (.keystore) codificada en base64
-#   ANDROID_KEYSTORE_PASSWORD contraseña del keystore
-#   ANDROID_KEY_PASSWORD      contraseña de la clave (si no pusiste otra, la misma)
-#   ANDROID_KEY_ALIAS         nombre (alias) de la clave dentro del keystore
+#   ANDROID_KEYSTORE_BASE64   la llave de firma (.jks) codificada en base64
+#   ANDROID_KEYSTORE_PASSWORD contraseña de la llave
+# Opcionales: ANDROID_KEY_PASSWORD (si la clave tiene otra contraseña) y
+#             ANDROID_KEY_ALIAS (si no, se detecta solo).
 # Usa la MISMA llave con la que firmaste la APK que ya tiene la gente (agallon-riders-release.jks):
 # así la APK nueva se instala encima de la antigua.
 # Guarda una copia de la llave fuera de GitHub: si la pierdes, los móviles que ya
@@ -68,13 +68,24 @@ jobs:
         working-directory: android
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           VERSION: ${{ inputs.version }}
           CODE: ${{ github.run_number }}
         run: |
-          echo "$KS" | base64 -d > android.keystore
+          echo "$KS" | tr -d '\r\n ' | base64 -d > android.keystore
+          if [ -z "$ALIAS" ]; then
+            ALIAS=$(keytool -list -keystore android.keystore -storepass "$KS_PASS" 2>/dev/null \
+                    | awk -F, '/PrivateKeyEntry/ {print $1; exit}')
+          fi
+          if [ -z "$ALIAS" ]; then
+            echo "::error::No se pudo abrir la llave. Revisa ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          echo "Alias de la llave: $ALIAS"
+          echo "KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
           # El código de versión debe subir en cada APK (y ser mayor que el de la APK actual).
-          jq --arg v "$VERSION" --argjson c "$((CODE + 10))" --arg a "${ALIAS:-agallon}" \
+          jq --arg v "$VERSION" --argjson c "$((CODE + 10))" --arg a "$ALIAS" \
             '.appVersionName = $v | .appVersionCode = $c | .signingKey.alias = $a' twa-manifest.json > tmp.json
           mv tmp.json twa-manifest.json
           bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json
@@ -83,16 +94,15 @@ jobs:
         working-directory: android
         env:
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
 
       - name: Generar assetlinks.json (quita la barra de dirección dentro de la app)
         working-directory: android
         env:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          FP=$(keytool -list -v -keystore android.keystore -alias "${ALIAS:-agallon}" -storepass "$KS_PASS" \
+          FP=$(keytool -list -v -keystore android.keystore -alias "$KEY_ALIAS" -storepass "$KS_PASS" \
                | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
           mkdir -p ../public/.well-known
           cat > ../public/.well-known/assetlinks.json <<EOF
