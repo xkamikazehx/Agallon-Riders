@@ -1,6 +1,6 @@
 // Service worker de AGALLON RIDERS.
 // Sube el número de versión cada vez que publiques cambios para renovar la caché.
-const CACHE_NAME = "agallon-riders-v7";
+const CACHE_NAME = "agallon-riders-v8";
 
 const APP_FILES = [
   "./",
@@ -14,6 +14,7 @@ const APP_FILES = [
   "./mapa.js",
   "./juego.js",
   "./notificaciones.js",
+  "./miembros.js",
   "./manifest.webmanifest",
   "./logo.png",
   "./icon-192.png",

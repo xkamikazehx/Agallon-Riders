@@ -184,7 +184,7 @@
           <button class="menu-tile" data-go="chat"><span class="tile-icon">💬</span><strong>Chat del club</strong><small>Habla con los riders</small><span class="badge chat-unread hidden">0</span></button>
           <button class="menu-tile" data-go="juego"><span class="tile-icon">🎮</span><strong>Minijuego</strong><small>Esquiva las bicis</small></button>
           <button class="menu-tile" data-go="ranking"><span class="tile-icon">🏆</span><strong>Ranking</strong><small>Quién rueda más</small></button>
-          <button class="menu-tile" data-go="avisos"><span class="tile-icon">🔔</span><strong>Avisos</strong><small>Novedades del club</small><span class="badge notice-unread hidden">0</span></button>
+          <button class="menu-tile" data-go="miembros"><span class="tile-icon">👥</span><strong>Miembros</strong><small>Perfiles y mensajes privados</small><span class="badge dm-unread hidden">0</span></button>
           <button class="menu-tile" data-go="perfil"><span class="tile-icon">👤</span><strong>Mi perfil</strong><small>Foto, nombre y cuenta</small></button>
         </nav>
       </section>
@@ -285,6 +285,23 @@
         </div>
       </section>
 
+      <!-- MIEMBROS -->
+      <section id="tab-miembros" class="tab-content hidden">
+        <p class="eyebrow">LA GENTE DEL CLUB</p>
+        <h2>Miembros</h2>
+
+        <div id="dmThreadsBlock" class="panel threads-panel hidden">
+          <p class="eyebrow">✉️ MIS MENSAJES PRIVADOS</p>
+          <div id="dmThreads" class="threads"></div>
+        </div>
+
+        <div class="member-search">
+          <input id="memberSearch" type="search" placeholder="🔍 Buscar rider por nombre" aria-label="Buscar rider">
+          <small id="membersCount" class="muted"></small>
+        </div>
+        <div id="membersList" class="members-list"></div>
+      </section>
+
       <!-- MINIJUEGO -->
       <section id="tab-juego" class="tab-content hidden">
         <p class="eyebrow">MINIJUEGO</p>
@@ -357,6 +374,7 @@
             <label class="check-inline"><input type="checkbox" data-pref="notify_routes"> 🏍️ Rutas nuevas</label>
             <label class="check-inline"><input type="checkbox" data-pref="notify_members"> 👋 Riders que se registran</label>
             <label class="check-inline"><input type="checkbox" data-pref="notify_notices"> 📢 Avisos del club</label>
+            <label class="check-inline"><input type="checkbox" data-pref="notify_dm"> ✉️ Mensajes privados</label>
             <p class="muted tiny">Los avisos de mantenimiento de tus motos llegan siempre que tengas activado «Avisarme» en el garaje.</p>
           </div>
         </div>
@@ -408,7 +426,7 @@
     <button data-go="rutas"><span class="nav-icon">📅</span>Rutas</button>
     <button data-go="mapa"><span class="nav-icon">🧭</span>Navegar</button>
     <button data-go="chat"><span class="nav-icon">💬</span>Chat<span class="badge chat-unread hidden">0</span></button>
-    <button data-go="juego"><span class="nav-icon">🎮</span>Juego</button>
+    <button data-go="miembros"><span class="nav-icon">👥</span>Miembros<span class="badge dm-unread hidden">0</span></button>
   </nav>
 
   <footer>AGALLON RIDERS <span>·</span> Hecho para salir a rodar.</footer>
@@ -492,6 +510,20 @@
         <button type="submit">Guardar asistencia</button>
         <button type="button" class="secondary" data-close="attendanceDialog">Cancelar</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- VENTANA: MENSAJE PRIVADO -->
+  <dialog id="dmDialog" class="dm-dialog" aria-label="Mensaje privado">
+    <div class="dm-head">
+      <div id="dmHeader" class="dm-who"></div>
+      <button type="button" class="icon-btn" data-close="dmDialog" aria-label="Cerrar">✕</button>
+    </div>
+    <div id="dmList" class="dm-list"></div>
+    <p id="dmMessage" class="message" role="status"></p>
+    <form id="dmForm" class="dm-form" autocomplete="off">
+      <input id="dmInput" maxlength="1000" placeholder="Escribe un mensaje privado…" aria-label="Mensaje privado">
+      <button type="submit">Enviar</button>
     </form>
   </dialog>
 

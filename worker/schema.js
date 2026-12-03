@@ -129,6 +129,17 @@ export const SCHEMA = [
     updated_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS push_user_idx ON push_subscriptions(user_id)`,
+  // Mensajes privados entre dos miembros (solo los ven ellos dos).
+  `CREATE TABLE IF NOT EXISTS direct_messages (
+    id TEXT PRIMARY KEY,
+    from_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    to_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    read_at TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS dm_pair_idx ON direct_messages(from_id, to_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS dm_to_idx ON direct_messages(to_id, read_at)`,
   // Marcas de cambios para que los móviles sepan cuándo recargar (sustituye al «tiempo real»).
   `CREATE TABLE IF NOT EXISTS changes (
     topic TEXT PRIMARY KEY,
@@ -145,4 +156,6 @@ export const MIGRATIONS = [
   'ALTER TABLE users ADD COLUMN notify_notices INTEGER NOT NULL DEFAULT 1',
   // 4: día en que se avisó por notificación de un mantenimiento vencido (para no repetir)
   'ALTER TABLE bike_maintenance ADD COLUMN notified_on TEXT',
+  // 5: notificaciones de mensajes privados
+  'ALTER TABLE users ADD COLUMN notify_dm INTEGER NOT NULL DEFAULT 1',
 ];

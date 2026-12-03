@@ -7,10 +7,11 @@ import { initChat, loadChat, stopChat, setChatVisible, chatChanged } from './cha
 import { initMap, showMap, hideMap, renderRouteList } from './mapa.js';
 import { initGame, onGameShown, pauseGame } from './juego.js';
 import { initPush, syncPush, enablePush, unlinkPush, render as renderPush } from './notificaciones.js';
+import { initMembers, loadMembers, loadThreads, openDm, dmChanged } from './miembros.js';
 
 const RECENT_DAYS = 30; // rutas pasadas que se siguen mostrando para confirmar asistencia
 const POLL_MS = 20000;  // cada cuánto se comprueba si hay novedades
-const TABS = ['inicio', 'garaje', 'rutas', 'mapa', 'chat', 'juego', 'ranking', 'perfil', 'avisos'];
+const TABS = ['inicio', 'garaje', 'rutas', 'mapa', 'miembros', 'chat', 'juego', 'ranking', 'perfil', 'avisos'];
 
 let currentUser = null; // incluye los datos del perfil
 let booting = false;
@@ -28,6 +29,7 @@ const ctx = {
   onChange: () => loadBikes(),
   setUser: (u) => { currentUser = u; renderPush(); },
   enablePush: () => enablePush(true),
+  openRider: (id) => openRider(id),
 };
 const isAdmin = ctx.isAdmin;
 
@@ -50,8 +52,10 @@ function showApp() {
   $('authView').classList.add('hidden');
   $('appView').classList.remove('hidden');
   updateDownloadSection();
-  const fromHash = location.hash.slice(1);
-  setTab(TABS.includes(fromHash) ? fromHash : 'inicio', { replace: true });
+  if (!openFromHash()) {
+    const fromHash = location.hash.slice(1);
+    setTab(TABS.includes(fromHash) ? fromHash : 'inicio', { replace: true });
+  }
 }
 
 function showAuth() {
@@ -90,15 +94,27 @@ function setTab(tab, { replace = false } = {}) {
   if (tab === 'juego') onGameShown();
   if (tab === 'avisos') markNotificationsRead();
   if (tab === 'perfil' && isAdmin()) loadAdminUsers();
+  if (tab === 'miembros') { loadMembers(); loadThreads(); }
   if (tab === 'chat') requestAnimationFrame(() => $('chatInput').focus({ preventScroll: true }));
   window.scrollTo({ top: 0 });
 }
 
-window.addEventListener('popstate', () => {
-  if (!currentUser) return;
+// Enlace de una notificación de mensaje privado: #dm-<id del rider>
+function openFromHash() {
+  const m = /^#dm-([\w-]{36})$/.exec(location.hash);
+  if (!m) return false;
+  setTab('miembros', { replace: true });
+  openDm(m[1]);
+  return true;
+}
+
+function onHash() {
+  if (!currentUser || openFromHash()) return;
   const tab = location.hash.slice(1) || 'inicio';
   if (tab !== currentTab) setTab(tab, { replace: true });
-});
+}
+window.addEventListener('popstate', onHash);
+window.addEventListener('hashchange', onHash);
 
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
@@ -200,6 +216,7 @@ window.addEventListener('sesion-caducada', () => {
 });
 
 function stopAll() {
+  if ($('dmDialog').open) $('dmDialog').close();
   stopPolling();
   stopChat();
   currentUser = null;
@@ -220,12 +237,13 @@ async function boot(user) {
       initMap(ctx);
       initGame(ctx);
       initPush(ctx);
+      initMembers(ctx);
       modulesReady = true;
     }
     showApp();
     message('authMessage', '');
     renderProfile();
-    await Promise.all([loadRoutes(), loadBikes(), loadNotifications(), loadRanking(), loadChat()]);
+    await Promise.all([loadRoutes(), loadBikes(), loadNotifications(), loadRanking(), loadChat(), loadThreads()]);
     startPolling();
     syncPush();
     if (user.must_change_password) openPasswordDialog(true);
@@ -258,7 +276,8 @@ async function checkChanges() {
     if (lastChanges) {
       const changed = (k) => changes[k] && changes[k] !== lastChanges[k];
       if (changed('routes')) loadRoutes();
-      if (changed('members')) loadRanking();
+      if (changed('members')) { loadRanking(); if (currentTab === 'miembros') loadMembers(); }
+      if (changed('dm')) dmChanged();
       if (changed('notifications')) loadNotifications();
       if (changed('chat')) chatChanged();
     }
@@ -636,6 +655,7 @@ document.addEventListener('click', (e) => {
   else if (btn.dataset.edit) editRoute(btn.dataset.edit);
   else if (btn.dataset.delete) deleteRoute(btn.dataset.delete);
   else if (btn.dataset.rider) openRider(btn.dataset.rider);
+  else if (btn.dataset.dm) { closeDialog('riderDialog'); openDm(btn.dataset.dm); }
   else if (btn.dataset.deleteNotice) deleteNotice(btn.dataset.deleteNotice);
 });
 
@@ -774,6 +794,7 @@ async function openRider(id) {
       <div><strong>${bikes.length}</strong><span>${bikes.length === 1 ? 'moto' : 'motos'}</span></div>
     </div>
     ${rider.bio ? `<p>${escapeHtml(rider.bio)}</p>` : ''}
+    ${rider.id !== currentUser.id ? `<div class="button-row"><button data-dm="${rider.id}">✉️ Mensaje privado</button></div>` : ''}
     <h3>Garaje</h3>
     <div class="card-grid">${bikes.map((b) => bikeCardHtml(b, false)).join('') || '<p class="muted">Sin motos en el garaje.</p>'}</div>`;
 }
