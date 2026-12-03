@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.agallonriders.app",
+    "sha256_cert_fingerprints": ["FF:2E:E5:CC:6A:52:D4:53:6D:3C:E6:92:B3:6B:96:26:6B:14:C4:47:B0:4F:27:53:8E:BD:BA:20:5A:4E:B9:DB"]
+  }
+}]
