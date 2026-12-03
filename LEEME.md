@@ -1,45 +1,84 @@
-# AGALLON RIDERS — proyecto inicial
+# AGALLON RIDERS — versión 2
 
-Este paquete contiene una primera base funcional para una aplicación web instalable (PWA) conectada a Supabase.
+Aplicación web instalable (PWA) del club, conectada a Supabase. La misma app funciona en
+Android (APK), iPhone (acceso en pantalla de inicio) y ordenador.
 
-## Incluye
-- Registro e inicio de sesión por correo y contraseña.
-- Perfil público para miembros registrados.
-- Añadir motos y fotos.
-- Crear rutas, ver calendario y apuntarse/cancelar inscripción.
-- Ranking: 1 punto por asistencia confirmada.
-- Centro inicial de notificaciones.
-- Esquema SQL con políticas RLS de partida.
+## Qué incluye
+- **Inicio** con tu usuario, tus puntos, avisos pendientes, la próxima ruta y un menú con todas las secciones.
+- **Mi garaje**: tus motos con foto y **mantenimiento de aceite, rueda delantera y rueda trasera**.
+  Cada cambio guarda fecha, kilómetros y cada cuántos meses toca el siguiente; la app avisa cuando
+  falta poco o ya ha vencido (en el inicio, en Avisos y como notificación del móvil).
+- **Rutas**: calendario, apuntarse, editar o borrar, y confirmar asistencia con casillas.
+- **Navegación**: mapa con tu posición, velocímetro, velocidad máxima y km recorridos, y botones para
+  ir a la salida de cada ruta con Google Maps o Waze.
+- **Chat del club** en tiempo real, con frases rápidas, emojis y botón para compartir tu ubicación.
+- **Minijuego** «Esquiva las bicis» con ranking del club.
+- **Ranking** de asistencia y perfil público de cada rider con su garaje.
+- **Avisos** del club (los publican los administradores) y recuperación de contraseña.
 
-## Importante antes de usarlo
-Es una versión inicial de desarrollo. No la publiques para usuarios reales hasta probar todos los permisos y completar la lógica de notificaciones, confirmación de asistencia y gestión de imágenes. Las notificaciones push del sistema operativo todavía no están implementadas; el centro de avisos interno es una primera versión.
+## Archivos
+| Archivo | Para qué sirve |
+|---|---|
+| `index.html`, `styles.css` | Estructura y diseño (colores del logo: rojo, azul y blanco) |
+| `app.js` | Núcleo: sesión, inicio, rutas, ranking, perfil y avisos |
+| `mantenimiento.js` | Aceite y ruedas con avisos |
+| `chat.js` | Chat del club |
+| `mapa.js` | Navegación y velocímetro |
+| `juego.js` | Minijuego |
+| `schema.sql` | Base de datos y reglas de seguridad de Supabase |
+| `android/twa-manifest.json` y `.github/workflows/apk.yml` | Generación automática de la APK |
 
-## Paso 1: crear Supabase
-1. Entra en https://supabase.com/ y crea un proyecto.
-2. Guarda de forma segura la contraseña de la base de datos.
-3. En el proyecto, abre SQL Editor.
-4. Copia todo `schema.sql`, pégalo en una consulta nueva y ejecútalo.
-5. En Project Settings / API (o Data API), copia la Project URL y la clave publicable/anon.
+## 1. Actualizar Supabase (obligatorio al pasar a la versión 2)
+1. Abre tu proyecto en https://supabase.com/ → **SQL Editor** → consulta nueva.
+2. Pega **todo** `schema.sql` y pulsa **Run**. Puede ejecutarse varias veces sin perder datos: crea las
+   tablas nuevas (mantenimiento, chat, juego), mueve la fecha de nacimiento a una tabla privada y
+   cambia las reglas de seguridad.
+3. Nombra a los administradores (pueden publicar avisos, borrar rutas o mensajes y confirmar
+   asistencias de cualquiera). Ejecuta, cambiando el correo:
+   ```sql
+   update public.profiles set is_admin = true
+   where id = (select id from auth.users where email = 'tu-correo@ejemplo.com');
+   ```
+4. En **Authentication → URL Configuration**, pon la dirección de la web en *Site URL*
+   (`https://agallon-riders.crespo94fad.workers.dev`) y añádela también en *Redirect URLs*.
+   Sin esto, el enlace de «He olvidado mi contraseña» no vuelve a la app.
 
-## Paso 2: conectar la aplicación
-1. Abre `app.js` con un editor de texto.
-2. Sustituye:
-   - `PEGA_AQUI_LA_URL_DE_SUPABASE`
-   - `PEGA_AQUI_LA_CLAVE_PUBLICABLE`
-3. No pegues nunca la clave `service_role` en el frontend.
+### Reglas del ranking (para evitar trampas)
+- Solo puntúan las asistencias en rutas **que ya han empezado**.
+- Solo se puede confirmar a quien **estaba inscrito**.
+- El organizador confirma a los demás, **pero no a sí mismo**: a él lo confirma un administrador.
+- Solo te puedes apuntar o desapuntar **antes** de que empiece la ruta.
 
-## Paso 3: configurar autenticación
-1. En Supabase, abre Authentication > URL Configuration.
-2. Configura la URL del sitio cuando sepas dónde vas a publicarlo.
-3. En Authentication > Providers, comprueba que Email está activado.
-4. Durante las pruebas, puedes ajustar la confirmación por correo; para producción es preferible mantenerla activada.
+## 2. Publicar la web
+Sube los cambios a GitHub como siempre; tu Cloudflare publicará la nueva versión. Cada vez que
+cambies archivos de la app, sube el número de `CACHE_NAME` en `sw.js` (por ejemplo `v3` → `v4`) para
+que los móviles cojan la versión nueva.
 
-## Paso 4: probar localmente
-No abras `index.html` directamente con doble clic, porque los módulos JavaScript pueden bloquearse. Usa un servidor local, por ejemplo la extensión Live Server de Visual Studio Code, o publica los archivos en un hosting HTTPS.
+## 3. APK de Android
+La APK se genera sola en GitHub y queda en la raíz del repositorio como `Agallon-Riders.apk`, que es
+el archivo que descarga el botón de la web.
 
-## Notas funcionales
-- El ranking se calcula desde la tabla `attendance`: cada combinación única usuario+ruta vale un punto.
-- En esta primera versión, solo quien creó la ruta puede confirmar sus asistentes.
-- Los avisos internos son una base inicial. El envío real de push requiere implementar un servicio seguro (por ejemplo Edge Function) y registrar permisos/suscripciones del dispositivo.
-- El SQL aplica políticas RLS iniciales, pero deben probarse con cuentas distintas antes de abrir el registro al público.
-- Las fotos se guardan en buckets públicos; por tanto, cualquier persona que obtenga la URL podría verlas. No subas imágenes privadas.
+**Solo la primera vez — crear la llave de firma.** Con Java instalado, en una terminal:
+```bash
+keytool -genkeypair -v -keystore agallon.keystore -alias agallon -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 agallon.keystore > agallon.keystore.b64     # en Mac: base64 -i agallon.keystore -o agallon.keystore.b64
+```
+Guarda `agallon.keystore` y sus contraseñas en un sitio seguro y fuera del repositorio. **Si la llave
+se pierde, los móviles que ya tengan la app no podrán actualizarla.**
+
+En GitHub → *Settings → Secrets and variables → Actions* → *New repository secret*, crea:
+- `ANDROID_KEYSTORE_BASE64`: el contenido de `agallon.keystore.b64`
+- `ANDROID_KEYSTORE_PASSWORD`: la contraseña del keystore
+- `ANDROID_KEY_PASSWORD`: la contraseña de la clave (si no pusiste otra, la misma)
+
+**Para cada versión nueva:** primero publica la web (paso 2), porque la APK descarga el icono desde
+ella. Después ve a GitHub → *Actions* → **Generar APK** → *Run workflow* e indica la versión.
+En unos minutos, `Agallon-Riders.apk` y `.well-known/assetlinks.json` quedarán actualizados en el repo.
+El archivo `assetlinks.json` es el que hace que la app se abra a pantalla completa, sin barra de dirección.
+
+## Pendiente para una siguiente fase
+- **Notificaciones con la app cerrada** (push real). Ahora los avisos de mantenimiento salen al abrir la
+  app y como notificación mientras está abierta. Para que lleguen con la app cerrada hace falta un
+  servicio de envío (por ejemplo, una Edge Function de Supabase con Web Push).
+- Las fotos se guardan en buckets públicos: quien tenga la URL puede verlas. No subas imágenes privadas.
+- El minijuego guarda el récord desde el propio móvil; un usuario con conocimientos técnicos podría falsearlo.
