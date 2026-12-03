@@ -88,24 +88,25 @@ Las APK nuevas se generan en GitHub (**Actions → Generar APK → Run workflow*
 https://github.com/xkamikazehx/Agallon-Riders/releases/latest/download/Agallon-Riders.apk
 
 **Hay que firmarlas con la misma llave que la APK actual** (`agallon-riders-release.jks`); si no,
-Android no deja instalarla encima. La primera vez, crea estos secretos en GitHub →
+Android no deja instalarla encima. La primera vez, crea **dos secretos** en GitHub →
 *Settings → Secrets and variables → Actions → New repository secret*:
 
 | Secreto | Valor |
 |---|---|
 | `ANDROID_KEYSTORE_BASE64` | el archivo `.jks` convertido a texto (ver abajo) |
 | `ANDROID_KEYSTORE_PASSWORD` | la contraseña del `.jks` |
-| `ANDROID_KEY_PASSWORD` | la contraseña de la clave (normalmente la misma) |
-| `ANDROID_KEY_ALIAS` | el alias de la clave |
 
-En Windows, en PowerShell dentro de la carpeta del `.jks`:
+(El alias de la clave se detecta solo. Si la clave tuviera una contraseña distinta, añade también
+`ANDROID_KEY_PASSWORD`.)
+
+Para convertir la llave a texto en Windows: abre la carpeta del `.jks`, haz clic derecho en un hueco →
+**Abrir en Terminal** (PowerShell) y pega:
 ```powershell
-# Convertir la llave a texto (copia el contenido de llave.txt en el secreto ANDROID_KEYSTORE_BASE64)
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("agallon-riders-release.jks")) | Set-Content llave.txt
-# Ver el alias (te pedirá la contraseña; busca la línea "Alias name" / "Nombre de alias")
-keytool -list -keystore agallon-riders-release.jks
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("agallon-riders-release.jks")) | Set-Clipboard
 ```
-Borra `llave.txt` después de pegarlo. **Guarda una copia del `.jks` y sus contraseñas fuera del
+Eso copia el texto al portapapeles: pégalo directamente en el secreto `ANDROID_KEYSTORE_BASE64`.
+
+**Guarda una copia del `.jks` y sus contraseñas fuera del
 ordenador** (por ejemplo en un USB o un gestor de contraseñas): si se pierde, no se podrá actualizar la app.
 Nunca subas el `.jks` al repositorio.
 
