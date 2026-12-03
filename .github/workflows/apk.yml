@@ -73,13 +73,28 @@ jobs:
           VERSION: ${{ inputs.version }}
           CODE: ${{ github.run_number }}
         run: |
-          echo "$KS" | tr -d '\r\n ' | base64 -d > android.keystore
+          if ! echo "$KS" | tr -d '\r\n\t ' | base64 -d > android.keystore 2>/dev/null; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 no es un texto base64 válido: vuelve a copiarlo y pegarlo entero."
+            exit 1
+          fi
+          SIZE=$(stat -c %s android.keystore)
+          MAGIC=$(head -c 4 android.keystore | od -An -tx1 | tr -d ' ')
+          echo "Llave descodificada: $SIZE bytes, cabecera $MAGIC (feedfeed = JKS, 3082 = PKCS12)"
+          if [ -z "$KS_PASS" ]; then
+            echo "::error::Falta el secreto ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          LIST=$(keytool -list -keystore android.keystore -storepass "$KS_PASS" 2>&1) || true
           if [ -z "$ALIAS" ]; then
-            ALIAS=$(keytool -list -keystore android.keystore -storepass "$KS_PASS" 2>/dev/null \
-                    | awk -F, '/PrivateKeyEntry/ {print $1; exit}')
+            ALIAS=$(echo "$LIST" | awk -F, '/PrivateKeyEntry/ {print $1; exit}')
           fi
           if [ -z "$ALIAS" ]; then
-            echo "::error::No se pudo abrir la llave. Revisa ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_PASSWORD."
+            echo "Respuesta de keytool:"; echo "$LIST" | grep -iv "password" | head -5
+            if echo "$LIST" | grep -qiE "password was incorrect|tampered|integrity"; then
+              echo "::error::La contraseña ANDROID_KEYSTORE_PASSWORD no es la de esta llave."
+            else
+              echo "::error::El archivo no parece una llave válida. Vuelve a copiar ANDROID_KEYSTORE_BASE64."
+            fi
             exit 1
           fi
           echo "Alias de la llave: $ALIAS"
