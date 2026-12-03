@@ -22,8 +22,8 @@
     "path": "./android.keystore",
     "alias": "te-e3d6d56a-af3b-400c-b503-a8c2c5377bec"
   },
-  "appVersionName": "2.0.1",
-  "appVersionCode": 16,
+  "appVersionName": "2.0.2",
+  "appVersionCode": 17,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://agallon-riders.crespo94fad.workers.dev/manifest.webmanifest",

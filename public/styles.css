@@ -70,19 +70,6 @@ button:focus-visible, .btn:focus-visible, a:focus-visible { outline: 3px solid #
 
 .hidden { display: none !important; }
 
-/* ---------- PANTALLA DE INTRO ---------- */
-#pantallaCarga {
-  position: fixed; inset: 0; z-index: 99999; background: #fff;
-  display: flex; align-items: center; justify-content: center;
-  transition: opacity .4s;
-}
-#pantallaCarga.fuera { opacity: 0; pointer-events: none; }
-#videoIntro { width: 100%; height: 100%; object-fit: cover; }
-#saltarIntro {
-  position: absolute; bottom: calc(30px + env(safe-area-inset-bottom)); right: 20px;
-  background: #fffd; color: var(--ink); border: 1.5px solid var(--ink);
-}
-
 /* ---------- CABECERA ---------- */
 .topbar {
   display: flex; align-items: center; gap: 12px;
@@ -578,3 +565,14 @@ html.forzar-movil .panel.chat-shell { height: calc(var(--app-h, 100dvh) - 150px 
 .dm-form { display: flex; gap: 6px; margin: 0; padding: 10px; border-top: 1px solid var(--line); }
 .dm-form input { flex: 1; border-radius: 99px; }
 .dm-form button { border-radius: 99px; }
+
+/* ---------- «HOLA MOTERO» AL ABRIR ---------- */
+.hola-motero { display: none; }
+.hola-motero.visible {
+  display: grid; place-items: center; position: fixed; inset: 0; z-index: 99998; background: #fff;
+  transition: opacity .45s;
+}
+.hola-motero img { width: min(78vw, 440px); height: auto; animation: holaEntra .5s ease-out; }
+.hola-motero.fuera { opacity: 0; pointer-events: none; }
+@keyframes holaEntra { from { transform: scale(.85) translateX(-8%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hola-motero img { animation: none; } }
