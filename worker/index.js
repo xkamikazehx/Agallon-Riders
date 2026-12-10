@@ -349,6 +349,25 @@ on('POST', '/auth/password', async ({ request, db, user, secure }) => {
 
 on('GET', '/me', async ({ user }) => json({ user: selfUser(user) }), { auth: false });
 
+// Borrar mi cuenta (derecho de supresión del RGPD). Pide la contraseña para confirmar.
+// Se borra el usuario y, en cascada, sus sesiones, fotos, motos, mantenimientos, inscripciones,
+// asistencias, mensajes del chat y privados, récords del juego y suscripciones de avisos.
+// Las rutas que creó pasan a otro administrador para no quitar puntos al resto del club.
+on('POST', '/me/delete', async ({ request, db, user, secure }) => {
+  const body = await readJson(request);
+  const check = await verifyPassword(typeof body.password === 'string' ? body.password : '', user.password_hash);
+  if (!check.ok) fail(400, 'La contraseña no es correcta.');
+  const others = await first(db, 'SELECT COUNT(*) AS n FROM users WHERE id <> ?', user.id);
+  let heir = await first(db, 'SELECT id FROM users WHERE is_admin = 1 AND id <> ? ORDER BY created_at LIMIT 1', user.id);
+  if (user.is_admin && !heir && others.n > 0) {
+    fail(400, 'Eres el único administrador: nombra a otro en Mi perfil → Administración antes de borrar tu cuenta.');
+  }
+  if (heir) await run(db, 'UPDATE routes SET created_by = ? WHERE created_by = ?', heir.id, user.id);
+  await run(db, 'DELETE FROM users WHERE id = ?', user.id);
+  await touch(db, 'members', 'routes', 'chat', 'notifications', 'game');
+  return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0, secure) });
+});
+
 on('PATCH', '/me', async ({ request, db, user }) => {
   const body = await readJson(request);
   const display_name = text(body.display_name, { max: 80, required: true, label: 'El nombre' });

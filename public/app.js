@@ -208,6 +208,29 @@ $('logoutBtn').addEventListener('click', async () => {
   showAuth();
 });
 
+// Borrar mi cuenta.
+$('deleteAccountBtn').addEventListener('click', () => {
+  $('deleteAccountForm').reset();
+  message('deleteAccountMessage', '');
+  openDialog('deleteAccountDialog');
+});
+$('deleteAccountForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!confirm('Última confirmación: ¿borrar tu cuenta y todos tus datos para siempre?')) return;
+  await withBusy(e.submitter, async () => {
+    try {
+      // Sus suscripciones de avisos se borran en el servidor junto con la cuenta.
+      await api('/me/delete', { method: 'POST', body: { password: $('deleteAccountPassword').value } });
+      closeDialog('deleteAccountDialog');
+      stopAll();
+      showAuth();
+      message('authMessage', 'Tu cuenta y tus datos se han borrado. ¡Gracias por rodar con nosotros!');
+    } catch (err) {
+      message('deleteAccountMessage', err.message, true);
+    }
+  });
+});
+
 window.addEventListener('sesion-caducada', () => {
   if (!currentUser) return;
   stopAll();
