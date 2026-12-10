@@ -566,13 +566,23 @@ html.forzar-movil .panel.chat-shell { height: calc(var(--app-h, 100dvh) - 150px 
 .dm-form input { flex: 1; border-radius: 99px; }
 .dm-form button { border-radius: 99px; }
 
-/* ---------- «HOLA MOTERO» AL ABRIR ---------- */
-.hola-motero { display: none; }
-.hola-motero.visible {
-  display: grid; place-items: center; position: fixed; inset: 0; z-index: 99998; background: #fff;
-  transition: opacity .45s;
+/* ---------- PORTADA AL ABRIR (Santo Supremo) ---------- */
+.portada { display: none; }
+.portada.visible {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  position: fixed; inset: 0; z-index: 99998; padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 35%, #fff8e1 0%, #f3e3b5 55%, #d9c07a 100%);
+  transition: opacity .5s; cursor: pointer; text-align: center;
 }
-.hola-motero img { width: min(78vw, 440px); height: auto; animation: holaEntra .5s ease-out; }
-.hola-motero.fuera { opacity: 0; pointer-events: none; }
-@keyframes holaEntra { from { transform: scale(.85) translateX(-8%); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .hola-motero img { animation: none; } }
+.portada img {
+  max-height: 68vh; max-width: min(88vw, 460px); width: auto; height: auto;
+  border-radius: 14px; box-shadow: 0 10px 30px #6b4f0f55; animation: portadaEntra .7s ease-out;
+}
+.portada-texto {
+  margin: 0; max-width: 440px; color: #4a3505; font-size: 1.05rem; line-height: 1.45;
+  font-family: Georgia, "Times New Roman", serif; animation: portadaEntra .9s ease-out;
+}
+.portada-toca { color: #7a5c14; opacity: .75; letter-spacing: .05em; }
+.portada.fuera { opacity: 0; pointer-events: none; }
+@keyframes portadaEntra { from { transform: translateY(12px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .portada img, .portada-texto { animation: none; } }
