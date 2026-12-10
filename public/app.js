@@ -151,9 +151,10 @@ $('signupBtn').addEventListener('click', async (e) => {
   const email = $('email').value.trim();
   const password = $('password').value;
   if (!email || password.length < 6) return message('authMessage', 'Introduce un correo y una contraseña de al menos 6 caracteres.', true);
+  if (!$('acceptPrivacy').checked) return message('authMessage', 'Para crear la cuenta marca la casilla de la política de privacidad.', true);
   await withBusy(e.currentTarget, async () => {
     try {
-      const { user } = await api('/auth/register', { method: 'POST', body: { email, password } });
+      const { user } = await api('/auth/register', { method: 'POST', body: { email, password, accept_privacy: true } });
       $('password').value = '';
       await boot(user);
       message('appMessage', user.is_admin
@@ -206,6 +207,20 @@ $('logoutBtn').addEventListener('click', async () => {
   await api('/auth/logout', { method: 'POST' }).catch(() => {});
   stopAll();
   showAuth();
+});
+
+// Aceptar la política de privacidad (quien se registró antes de que existiera).
+$('privacyDialog').addEventListener('cancel', (e) => e.preventDefault());
+$('privacyAcceptBtn').addEventListener('click', async (e) => {
+  await withBusy(e.currentTarget, async () => {
+    try {
+      await api('/me/privacy', { method: 'POST' });
+      currentUser.privacy_accepted = true;
+      closeDialog('privacyDialog');
+    } catch (err) {
+      message('privacyMessage', err.message, true);
+    }
+  });
 });
 
 // Borrar mi cuenta.
@@ -270,6 +285,7 @@ async function boot(user) {
     startPolling();
     syncPush();
     if (user.must_change_password) openPasswordDialog(true);
+    else if (!user.privacy_accepted) openDialog('privacyDialog');
   } finally {
     booting = false;
   }

@@ -209,7 +209,7 @@ const publicUser = (u) => u && ({
 // Datos propios (incluye los privados).
 const NOTIFY_PREFS = ['notify_chat', 'notify_routes', 'notify_members', 'notify_notices', 'notify_dm'];
 const selfUser = (u) => u && ({
-  ...publicUser(u), email: u.email, birth_date: u.birth_date, must_change_password: !!u.must_change_password,
+  ...publicUser(u), email: u.email, birth_date: u.birth_date, must_change_password: !!u.must_change_password, privacy_accepted: !!u.privacy_accepted_at,
   notifications: Object.fromEntries(NOTIFY_PREFS.map((k) => [k, u[k] === undefined ? true : !!u[k]])),
 });
 
@@ -292,12 +292,13 @@ on('POST', '/auth/register', async (args) => {
   const email = text(body.email, { max: 200, required: true, label: 'El correo' }).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'El correo no es válido.');
   const password = validatePassword(body.password);
+  if (body.accept_privacy !== true) fail(400, 'Para crear la cuenta tienes que aceptar la política de privacidad.');
   if (await first(db, 'SELECT 1 FROM users WHERE email = ?', email)) fail(409, 'Ya existe una cuenta con ese correo. Prueba a entrar.');
   const isFirst = !(await first(db, 'SELECT 1 FROM users LIMIT 1'));
   const id = uuid();
   const name = (text(body.display_name, { max: 80 }) || email.split('@')[0]).slice(0, 80);
-  await run(db, 'INSERT INTO users (id, email, password_hash, display_name, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    id, email, await hashPassword(password), name, isFirst ? 1 : 0, nowIso());
+  await run(db, 'INSERT INTO users (id, email, password_hash, display_name, is_admin, created_at, privacy_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    id, email, await hashPassword(password), name, isFirst ? 1 : 0, nowIso(), nowIso());
   const cookie = await createSession(db, id, secure);
   if (!isFirst) {
     await run(db, 'INSERT INTO notifications (id, recipient_id, created_by, route_id, title, body, created_at) VALUES (?, NULL, ?, NULL, ?, ?, ?)',
@@ -348,6 +349,12 @@ on('POST', '/auth/password', async ({ request, db, user, secure }) => {
 });
 
 on('GET', '/me', async ({ user }) => json({ user: selfUser(user) }), { auth: false });
+
+// Aceptar la política de privacidad (miembros que se registraron antes de que existiera).
+on('POST', '/me/privacy', async ({ db, user }) => {
+  await run(db, 'UPDATE users SET privacy_accepted_at = ? WHERE id = ?', nowIso(), user.id);
+  return json({ ok: true });
+});
 
 // Borrar mi cuenta (derecho de supresión del RGPD). Pide la contraseña para confirmar.
 // Se borra el usuario y, en cascada, sus sesiones, fotos, motos, mantenimientos, inscripciones,

@@ -586,3 +586,9 @@ html.forzar-movil .panel.chat-shell { height: calc(var(--app-h, 100dvh) - 150px 
 .portada.fuera { opacity: 0; pointer-events: none; }
 @keyframes portadaEntra { from { transform: translateY(12px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .portada img, .portada-texto { animation: none; } }
+
+/* ---------- PRIVACIDAD ---------- */
+.check-row { display: flex; gap: 10px; align-items: flex-start; font-size: .9rem; font-weight: 400; }
+.check-row input { width: auto; margin-top: 3px; flex: none; }
+.button-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+footer a { color: inherit; }
