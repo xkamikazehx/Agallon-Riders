@@ -252,8 +252,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     // MODO MANTENIMIENTO (variable MAINTENANCE = "1" en wrangler.jsonc): la API responde con un aviso,
-    // salvo las herramientas de los administradores para trasladar la base de datos.
-    if (env.MAINTENANCE === '1' && !url.pathname.startsWith('/api/admin/migrar-ue')) {
+    if (env.MAINTENANCE === '1') {
       return json({ error: MAINTENANCE_MSG, maintenance: true }, 503, { 'retry-after': '600' });
     }
 
@@ -938,62 +937,6 @@ on('POST', '/admin/users/:id/admin', async ({ request, db, params, user }) => {
   await run(db, 'UPDATE users SET is_admin = ? WHERE id = ?', b.is_admin ? 1 : 0, params.id);
   await touch(db, 'members');
   return json({ ok: true });
-}, { admin: true });
-
-// ---------------------------------------------------------------------------
-// TRASLADO DE LA BASE DE DATOS A LA UE (temporal: se quita al terminar)
-// Copia tabla a tabla de DB (antigua) a DB_EU (nueva, jurisdicción UE), por trozos,
-// para no pasar de los límites de una petición. Es repetible: INSERT OR IGNORE.
-// ---------------------------------------------------------------------------
-const MIGRATE_TABLES = [
-  'users', 'app_keys', 'sessions', 'login_attempts', 'images', 'bikes', 'bike_maintenance',
-  'routes', 'route_signups', 'attendance', 'notifications', 'chat_messages', 'chat_deletions',
-  'game_scores', 'push_subscriptions', 'direct_messages', 'changes', 'schema_migrations',
-];
-const toBindable = (v) => (Array.isArray(v) ? new Uint8Array(v).buffer : v); // los BLOB llegan como lista de bytes
-
-on('GET', '/admin/migrar-ue/estado', async ({ env }) => {
-  if (!env.DB_EU) fail(400, 'Falta la base de datos DB_EU.');
-  const tables = [];
-  for (const t of MIGRATE_TABLES) {
-    const count = async (db) => {
-      try { return (await db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).first()).n; } catch { return null; }
-    };
-    tables.push({ table: t, antigua: await count(env.DB), ue: await count(env.DB_EU) });
-  }
-  return json({ tables });
-}, { admin: true });
-
-on('POST', '/admin/migrar-ue/paso', async ({ request, env }) => {
-  if (!env.DB_EU) fail(400, 'Falta la base de datos DB_EU.');
-  const body = await readJson(request);
-  if (body.table === '__schema') {
-    await env.DB_EU.batch(SCHEMA.map((sql) => env.DB_EU.prepare(sql)));
-    await env.DB_EU.prepare('CREATE TABLE IF NOT EXISTS schema_migrations (n INTEGER PRIMARY KEY)').run();
-    const cols = (await env.DB_EU.prepare('PRAGMA table_info(users)').all()).results.map((c) => c.name);
-    for (const sql of MIGRATIONS) {
-      const m = sql.match(/^ALTER TABLE (\w+) ADD COLUMN (\w+)/);
-      if (m) {
-        const have = (await env.DB_EU.prepare(`PRAGMA table_info(${m[1]})`).all()).results.some((c) => c.name === m[2]);
-        if (have) continue;
-      }
-      await env.DB_EU.prepare(sql).run();
-    }
-    return json({ ok: true, users_columns: cols.length });
-  }
-  if (!MIGRATE_TABLES.includes(body.table)) fail(400, 'Tabla desconocida.');
-  const t = body.table;
-  const offset = Math.max(0, Number(body.offset) || 0);
-  const limit = t === 'images' ? 3 : 40;
-  const rows = (await env.DB.prepare(`SELECT * FROM ${t} ORDER BY rowid LIMIT ? OFFSET ?`).bind(limit, offset).all()).results;
-  if (rows.length) {
-    await env.DB_EU.batch(rows.map((r) => {
-      const keys = Object.keys(r);
-      return env.DB_EU.prepare(`INSERT OR IGNORE INTO ${t} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`)
-        .bind(...keys.map((k) => toBindable(r[k])));
-    }));
-  }
-  return json({ table: t, copied: rows.length, next: offset + rows.length, done: rows.length < limit });
 }, { admin: true });
 
 on('DELETE', '/admin/users/:id', async ({ db, params, user }) => {

@@ -13,13 +13,12 @@
   },
   // Bases de datos D1.
   "d1_databases": [
-    { "binding": "DB", "database_name": "agallon-riders-db", "database_id": "c8ea3122-d22f-4e10-ac59-599478e32fee" },
-    // Base de datos nueva en la UE (jurisdicción "eu"): destino del traslado.
-    { "binding": "DB_EU", "database_name": "agallon-riders-db-eu", "database_id": "55cbaf26-5681-436e-bb30-9823903539c8" }
+    // En la Unión Europea (jurisdicción "eu"), por el RGPD.
+    { "binding": "DB", "database_name": "agallon-riders-db-eu", "database_id": "55cbaf26-5681-436e-bb30-9823903539c8" }
   ],
   // Dirección pública de la app (se usa para firmar las notificaciones push).
-  // MAINTENANCE "1": la app muestra el aviso de mantenimiento y no deja entrar.
-  "vars": { "APP_URL": "https://agallon-riders.crespo94fad.workers.dev", "MAINTENANCE": "1" },
+  // Para poner la app en mantenimiento, añade "MAINTENANCE": "1" a vars.
+  "vars": { "APP_URL": "https://agallon-riders.crespo94fad.workers.dev" },
   // Tarea diaria (08:05 UTC ≈ 9:05 en España): avisos de mantenimiento vencido.
   "triggers": { "crons": ["5 8 * * *"] },
   "observability": { "enabled": true }
