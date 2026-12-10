@@ -108,6 +108,10 @@
             <button type="button" id="togglePassword" aria-label="Mostrar contraseña" aria-pressed="false">👁️</button>
           </span>
         </label>
+        <label class="check-row">
+          <input id="acceptPrivacy" type="checkbox">
+          <span>Para crear cuenta: tengo 14 años o más y acepto la <a href="privacidad.html" target="_blank">política de privacidad</a>.</span>
+        </label>
         <div class="button-row">
           <button type="submit">Entrar</button>
           <button type="button" id="signupBtn" class="secondary">Crear cuenta</button>
@@ -358,6 +362,7 @@
             <button id="changePasswordBtn" class="ghost">🔒 Cambiar contraseña</button>
             <button id="logoutBtn" class="ghost danger">Cerrar sesión</button>
             <button id="deleteAccountBtn" class="ghost danger">🗑️ Borrar mi cuenta</button>
+            <a class="ghost button-link" href="privacidad.html" target="_blank">🛡️ Política de privacidad</a>
           </div>
         </div>
         <div class="panel" style="margin-top:14px">
@@ -428,7 +433,7 @@
     <button data-go="miembros"><span class="nav-icon">👥</span>Miembros<span class="badge dm-unread hidden">0</span></button>
   </nav>
 
-  <footer>AGALLON RIDERS <span>·</span> Hecho para salir a rodar.</footer>
+  <footer>AGALLON RIDERS <span>·</span> Hecho para salir a rodar. <span>·</span> <a href="privacidad.html">Privacidad</a></footer>
 
   <!-- VENTANA: CREAR / EDITAR RUTA -->
   <dialog id="routeDialog" aria-labelledby="routeFormTitle">
@@ -552,6 +557,19 @@
         <button type="button" id="passwordCancel" class="secondary" data-close="passwordDialog">Cancelar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- VENTANA: ACEPTAR LA POLÍTICA DE PRIVACIDAD (miembros antiguos) -->
+  <dialog id="privacyDialog" aria-labelledby="privacyTitle">
+    <h2 id="privacyTitle">🛡️ Tu privacidad</h2>
+    <p>Hemos publicado la <b>política de privacidad</b> del club: qué datos tuyos guarda la app, quién los ve y cómo
+      borrarlos. Léela y acéptala para seguir usando la app.</p>
+    <p><a href="privacidad.html" target="_blank">Leer la política de privacidad</a></p>
+    <p id="privacyMessage" class="message" role="status"></p>
+    <div class="button-row">
+      <button type="button" id="privacyAcceptBtn">He leído y acepto</button>
+    </div>
+    <p class="muted tiny">Si no estás de acuerdo, puedes borrar tu cuenta en Mi perfil → Borrar mi cuenta.</p>
   </dialog>
 
   <!-- VENTANA: BORRAR MI CUENTA -->

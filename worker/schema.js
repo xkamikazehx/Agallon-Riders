@@ -158,4 +158,6 @@ export const MIGRATIONS = [
   'ALTER TABLE bike_maintenance ADD COLUMN notified_on TEXT',
   // 5: notificaciones de mensajes privados
   'ALTER TABLE users ADD COLUMN notify_dm INTEGER NOT NULL DEFAULT 1',
+  // 6: cuándo aceptó la política de privacidad (RGPD)
+  'ALTER TABLE users ADD COLUMN privacy_accepted_at TEXT',
 ];
