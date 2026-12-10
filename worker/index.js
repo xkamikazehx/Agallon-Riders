@@ -146,6 +146,20 @@ async function ensureSchema(db) {
   return schemaReady;
 }
 
+// La base de datos a veces falla un instante (red, arranque de la instancia): se reintenta
+// unas pocas veces antes de devolver «Error del servidor».
+async function withRetry(fn, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= tries || e instanceof HttpError) throw e;
+      console.warn(`Reintento ${i} tras error de la base de datos: ${e?.message || e}`);
+      await new Promise((r) => setTimeout(r, 150 * i));
+    }
+  }
+}
+
 const all = async (db, sql, ...params) => (await db.prepare(sql).bind(...params).all()).results;
 const first = (db, sql, ...params) => db.prepare(sql).bind(...params).first();
 const run = (db, sql, ...params) => db.prepare(sql).bind(...params).run();
@@ -241,7 +255,7 @@ export default {
         const origin = request.headers.get('origin');
         if (origin && origin !== url.origin) fail(403, 'Origen no permitido.');
       }
-      await ensureSchema(env.DB);
+      await withRetry(() => ensureSchema(env.DB));
       const path = url.pathname.slice(4); // quita "/api"
       for (const r of routes) {
         if (r.method !== request.method) continue;
@@ -256,7 +270,7 @@ export default {
       fail(404, 'No encontrado.');
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
-      console.error(e);
+      console.error(`API ${request.method} ${url.pathname}: ${e?.message || e}`, e?.stack || '');
       return json({ error: 'Error del servidor. Inténtalo de nuevo.' }, 500);
     }
   },
