@@ -401,9 +401,10 @@ on('GET', '/images/:id', async ({ db, params }) => {
   if (!img) fail(404, 'Imagen no encontrada.');
   const bytes = img.data instanceof ArrayBuffer ? img.data : new Uint8Array(img.data);
   return new Response(bytes, {
-    headers: { 'content-type': img.mime, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' },
+    // «private»: el navegador del miembro la guarda, pero ningún servidor intermedio.
+    headers: { 'content-type': img.mime, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' },
   });
-}, { auth: false });
+}); // Solo miembros con sesión iniciada: un enlace compartido fuera del club no muestra la foto.
 
 // ---------------------------------------------------------------------------
 // MIEMBROS Y RANKING
