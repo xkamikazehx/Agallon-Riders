@@ -296,7 +296,9 @@ async function boot(user) {
   try {
     const { user } = await api('/me');
     if (user) await boot(user);
-  } catch {
+  } catch (err) {
+    // En mantenimiento el servidor responde 503 con el aviso: se muestra en la pantalla de entrada.
+    if (err?.status === 503) message('authMessage', err.message, true);
     /* sin conexión: se queda en la pantalla de entrada */
   }
 })();
