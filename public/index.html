@@ -50,16 +50,31 @@
 <body>
 
 
-  <!-- «HOLA MOTERO» al abrir la app (una vez por sesión) -->
-  <div id="holaMotero" class="hola-motero" aria-hidden="true"><img src="hola-motero.png" alt=""></div>
+  <!-- PORTADA AL ABRIR LA APP (una vez por sesión): el Santo Supremo protege al club -->
+  <div id="portada" class="portada" role="dialog" aria-label="Bienvenida">
+    <img src="santo-supremo.jpg" alt="Nuestro Santo Supremo entre nubes doradas" width="720" height="1086">
+    <p class="portada-texto">
+      Esta aplicación está protegida por <b>nuestro Santo Supremo</b>.<br>
+      Él nos guarda en cada ruta y en el camino de la vida.
+    </p>
+    <small class="portada-toca">Toca para entrar</small>
+  </div>
   <script>
     (function () {
-      var el = document.getElementById("holaMotero");
+      var el = document.getElementById("portada");
       var visto = false;
-      try { visto = sessionStorage.getItem("agallon_hola") === "1"; sessionStorage.setItem("agallon_hola", "1"); } catch (e) {}
+      try { visto = sessionStorage.getItem("agallon_portada") === "1"; sessionStorage.setItem("agallon_portada", "1"); } catch (e) {}
       if (visto) { el.remove(); return; }
       el.classList.add("visible");
-      setTimeout(function () { el.classList.add("fuera"); setTimeout(function () { el.remove(); }, 450); }, 1300);
+      var cerrado = false;
+      function cerrar() {
+        if (cerrado) return;
+        cerrado = true;
+        el.classList.add("fuera");
+        setTimeout(function () { el.remove(); }, 500);
+      }
+      el.addEventListener("click", cerrar);
+      setTimeout(cerrar, 4000);
     })();
   </script>
 
