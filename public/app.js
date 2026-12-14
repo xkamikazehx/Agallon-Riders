@@ -646,14 +646,14 @@ function routeCardHtml(r) {
   } else if (signed) {
     actions += '<span class="pill ok">Estabas inscrito</span>';
   }
-  if (canManage && started) actions += `<button class="secondary" data-attendance="${r.id}">Confirmar asistencia</button>`;
+  if (canManage && started) actions += `<button class="${confirmed ? 'secondary' : ''}" data-attendance="${r.id}">${confirmed ? 'Editar asistencia' : 'Completar ruta'}</button>`;
   if (canManage) {
     if (!started) actions += `<button class="ghost" data-edit="${r.id}">Editar</button>`;
     actions += `<button class="ghost danger" data-delete="${r.id}">Borrar</button>`;
   }
 
   return `<article class="route-card${started ? ' past' : ''}">
-    <div class="route-top"><span class="pill">${escapeHtml(r.difficulty)}</span>${started ? '<span class="pill muted-pill">Realizada</span>' : ''}</div>
+    <div class="route-top"><span class="pill">${escapeHtml(r.difficulty)}</span>${started ? '<span class="pill muted-pill">Realizada</span>' : ''}${started && canManage && !confirmed ? '<span class="pill warn">Pendiente de confirmar</span>' : ''}</div>
     <h3>${escapeHtml(r.title)}</h3>
     <div class="route-meta">
       <span>📅 ${formatDate(r.starts_at)}</span>
@@ -736,11 +736,7 @@ async function openAttendance(routeId) {
     return message('attendanceMessage', err.message, true);
   }
   attendanceInitial = new Set(data.attended);
-  if (!data.signups.length) {
-    $('attendanceList').innerHTML = '<p class="muted">Nadie se apuntó a esta ruta.</p>';
-    return;
-  }
-  $('attendanceList').innerHTML = data.signups.map((s) => {
+  const row = (s) => {
     const self = s.user_id === currentUser.id && !isAdmin();
     const name = s.profiles?.display_name || 'Rider';
     return `<label class="check-row${self ? ' disabled' : ''}">
@@ -748,7 +744,19 @@ async function openAttendance(routeId) {
       ${avatarHtml(s.profiles?.avatar_url, name)}
       <span>${escapeHtml(name)}${self ? ' <small class="muted">(un administrador debe confirmarte)</small>' : ''}</span>
     </label>`;
-  }).join('');
+  };
+  const others = data.others || [];
+  let html = data.signups.length
+    ? data.signups.map(row).join('')
+    : '<p class="muted">Nadie se apuntó a esta ruta.</p>';
+  // Solo los administradores reciben «others»: riders que fueron sin apuntarse.
+  if (others.length) {
+    html += `<details class="attendance-others"${others.some((o) => attendanceInitial.has(o.user_id)) ? ' open' : ''}>
+      <summary>Añadir riders que no se apuntaron (solo administradores)</summary>
+      ${others.map(row).join('')}
+    </details>`;
+  }
+  $('attendanceList').innerHTML = html;
 }
 
 $('attendanceForm').addEventListener('submit', async (e) => {

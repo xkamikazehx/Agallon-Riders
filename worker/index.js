@@ -635,14 +635,23 @@ on('GET', '/routes/:id/attendance', async ({ db, params, user }) => {
              WHERE s.route_id = ? ORDER BY u.display_name COLLATE NOCASE`, route.id),
     all(db, 'SELECT user_id FROM attendance WHERE route_id = ?', route.id),
   ]);
+  // Un administrador también puede dar la ruta por completada a riders que no se apuntaron.
+  const others = user.is_admin
+    ? await all(db, `SELECT u.id AS user_id, u.display_name, u.avatar_url FROM users u
+                     WHERE u.id NOT IN (SELECT user_id FROM route_signups WHERE route_id = ?)
+                     ORDER BY u.display_name COLLATE NOCASE`, route.id)
+    : [];
+  const shape = (s) => ({ user_id: s.user_id, profiles: { display_name: s.display_name, avatar_url: s.avatar_url } });
   return json({
-    signups: signups.map((s) => ({ user_id: s.user_id, profiles: { display_name: s.display_name, avatar_url: s.avatar_url } })),
+    signups: signups.map(shape),
+    others: others.map(shape),
     attended: attended.map((a) => a.user_id),
   });
 });
 
 // Reglas del ranking: la ruta ha empezado, el rider estaba inscrito,
 // y confirma el organizador (no a sí mismo) o un administrador.
+// Un administrador puede además confirmar a cualquier miembro aunque no se apuntara.
 on('PUT', '/routes/:id/attendance', async ({ request, db, params, user }) => {
   const route = await loadRoute(db, params.id);
   if (!canManage(user, route)) fail(403, 'Solo el organizador o un administrador puede confirmar asistencias.');
@@ -652,7 +661,15 @@ on('PUT', '/routes/:id/attendance', async ({ request, db, params, user }) => {
   const remove = Array.isArray(body.remove) ? body.remove.map(String).slice(0, 200) : [];
   if ([...add, ...remove].includes(user.id) && !user.is_admin) fail(403, 'No puedes confirmar tu propia asistencia: lo hace un administrador.');
   const signed = new Set((await all(db, 'SELECT user_id FROM route_signups WHERE route_id = ?', route.id)).map((s) => s.user_id));
-  for (const id of add) if (!signed.has(id)) fail(400, 'Solo se puede confirmar a riders inscritos en la ruta.');
+  if (user.is_admin) {
+    const unsigned = add.filter((id) => !signed.has(id));
+    if (unsigned.length) {
+      const found = await all(db, `SELECT id FROM users WHERE id IN (${unsigned.map(() => '?').join(',')})`, ...unsigned);
+      if (found.length !== new Set(unsigned).size) fail(400, 'Alguno de los riders marcados ya no existe.');
+    }
+  } else {
+    for (const id of add) if (!signed.has(id)) fail(400, 'Solo se puede confirmar a riders inscritos en la ruta.');
+  }
   const stmts = [
     ...add.map((id) => db.prepare('INSERT OR IGNORE INTO attendance (id, route_id, user_id, confirmed_by, confirmed_at) VALUES (?, ?, ?, ?, ?)')
       .bind(uuid(), route.id, id, user.id, nowIso())),
