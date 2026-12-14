@@ -155,6 +155,10 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--blue); }
 }
 .pill.ok { background: var(--ok-soft); color: var(--ok); }
 .pill.muted-pill { background: #eef1f6; color: var(--muted); }
+.pill.warn { background: #fff4e0; color: #9a5b00; }
+.attendance-others { margin-top: 10px; }
+.attendance-others summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.attendance-others .check-row { margin-top: 6px; }
 .badge, .count {
   display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
   border-radius: 99px; background: var(--red-bright); color: #fff; font-size: .72rem; font-weight: 800;
