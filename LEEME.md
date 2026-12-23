@@ -7,7 +7,7 @@ Ya no usa Supabase.
 - **Inicio** con tu usuario, tus puntos, avisos pendientes, la próxima ruta y un menú con todas las secciones.
 - **Mi garaje**: motos con foto y **mantenimiento de aceite, rueda delantera y rueda trasera**, con aviso
   cuando toca (en el inicio, en Avisos y como notificación del móvil con la app abierta).
-- **Rutas**: calendario, apuntarse, editar/borrar y confirmar asistencia con casillas.
+- **Rutas**: calendario, apuntarse, compartir por enlace (`/#ruta-<id>`, solo se ve con sesión iniciada), editar/borrar y confirmar asistencia con casillas.
 - **Navegación**: mapa con tu posición, velocímetro y botones a Google Maps / Waze.
 - **Chat del club** con frases rápidas, emojis y compartir ubicación.
 - **Minijuego** «Esquiva las bicis» con ranking.

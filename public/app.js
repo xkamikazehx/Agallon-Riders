@@ -17,6 +17,7 @@ let currentUser = null; // incluye los datos del perfil
 let booting = false;
 let modulesReady = false;
 let editingRouteId = null;
+let sharedRouteId = null; // ruta abierta desde un enlace compartido, pendiente de mostrar
 let routesById = new Map();
 let currentTab = null;
 let unreadNotices = 0;
@@ -99,8 +100,17 @@ function setTab(tab, { replace = false } = {}) {
   window.scrollTo({ top: 0 });
 }
 
-// Enlace de una notificación de mensaje privado: #dm-<id del rider>
+// Enlaces directos: #dm-<id del rider> (notificación de mensaje privado) y #ruta-<id> (ruta compartida).
+const SHARED_ROUTE_RE = /^#ruta-([\w-]{36})$/;
 function openFromHash() {
+  const shared = SHARED_ROUTE_RE.exec(location.hash);
+  if (shared) {
+    sharedRouteId = shared[1];
+    setTab('rutas', { replace: true });
+    if (routesById.has(sharedRouteId)) showSharedRoute();
+    else if (!booting) loadRoutes(); // al arrancar, boot() ya las está cargando
+    return true;
+  }
   const m = /^#dm-([\w-]{36})$/.exec(location.hash);
   if (!m) return false;
   setTab('miembros', { replace: true });
@@ -282,6 +292,7 @@ async function boot(user) {
     message('authMessage', '');
     renderProfile();
     await Promise.all([loadRoutes(), loadBikes(), loadNotifications(), loadRanking(), loadChat(), loadThreads()]);
+    if (sharedRouteId) loadRoutes();
     startPolling();
     syncPush();
     if (user.must_change_password) openPasswordDialog(true);
@@ -296,6 +307,7 @@ async function boot(user) {
   try {
     const { user } = await api('/me');
     if (user) await boot(user);
+    else if (SHARED_ROUTE_RE.test(location.hash)) message('authMessage', '🏍️ Te han compartido una ruta. Entra o crea tu cuenta para verla y apuntarte.');
   } catch (err) {
     // En mantenimiento el servidor responde 503 con el aviso: se muestra en la pantalla de entrada.
     if (err?.status === 503) message('authMessage', err.message, true);
@@ -368,6 +380,7 @@ function renderHome() {
     <div class="button-row">
       <button class="small" data-go="rutas">Ver rutas</button>
       <a class="btn small secondary" href="${mapsUrl(next.location)}" target="_blank" rel="noopener">Navegar a la salida</a>
+      <button class="small ghost" data-share="${next.id}">🔗 Compartir</button>
     </div>` : `
     <p class="eyebrow">PRÓXIMA RUTA</p>
     <p class="muted">No hay rutas programadas.</p>
@@ -646,13 +659,14 @@ function routeCardHtml(r) {
   } else if (signed) {
     actions += '<span class="pill ok">Estabas inscrito</span>';
   }
+  actions += `<button class="ghost" data-share="${r.id}">🔗 Compartir</button>`;
   if (canManage && started) actions += `<button class="${confirmed ? 'secondary' : ''}" data-attendance="${r.id}">${confirmed ? 'Editar asistencia' : 'Completar ruta'}</button>`;
   if (canManage) {
     if (!started) actions += `<button class="ghost" data-edit="${r.id}">Editar</button>`;
     actions += `<button class="ghost danger" data-delete="${r.id}">Borrar</button>`;
   }
 
-  return `<article class="route-card${started ? ' past' : ''}">
+  return `<article class="route-card${started ? ' past' : ''}" data-route-card="${r.id}">
     <div class="route-top"><span class="pill">${escapeHtml(r.difficulty)}</span>${started ? '<span class="pill muted-pill">Realizada</span>' : ''}${started && canManage && !confirmed ? '<span class="pill warn">Pendiente de confirmar</span>' : ''}</div>
     <h3>${escapeHtml(r.title)}</h3>
     <div class="route-meta">
@@ -685,6 +699,48 @@ async function loadRoutes() {
   $('pastRoutesList').innerHTML = past.map(routeCardHtml).join('');
   renderRouteList();
   renderHome();
+  showSharedRoute();
+}
+
+// Compartir una ruta: menú del móvil (WhatsApp, Telegram…) o, si no existe, copiar el enlace.
+// El enlace solo muestra la ruta a miembros con sesión; el texto lleva lo básico para el resto.
+async function shareRoute(id) {
+  const r = routesById.get(id);
+  if (!r) return;
+  const url = `${location.origin}/#ruta-${id}`;
+  const text = [
+    `🏍️ ${r.title}`,
+    `📅 ${formatDate(r.starts_at)}`,
+    `📍 Salida: ${r.location}`,
+    r.destination ? `🏁 Destino: ${r.destination}` : '',
+  ].filter(Boolean).join('\n');
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: r.title, text: `${text}\n`, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // cerró el menú sin compartir
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    message('appMessage', 'Enlace de la ruta copiado. Pégalo donde quieras.');
+  } catch {
+    prompt('Copia el enlace de la ruta:', url);
+  }
+}
+
+// Lleva hasta la ruta del enlace compartido y la resalta.
+function showSharedRoute() {
+  if (!sharedRouteId) return;
+  const id = sharedRouteId;
+  sharedRouteId = null;
+  const card = document.querySelector(`[data-route-card="${id}"]`);
+  if (!card) return message('appMessage', 'Esa ruta ya no está disponible: se ha borrado o es antigua.', true);
+  if (currentTab !== 'rutas') return;
+  if ($('pastRoutesList').contains(card)) $('pastRoutesBlock').open = true;
+  card.classList.add('shared');
+  requestAnimationFrame(() => card.scrollIntoView({ block: 'center' }));
 }
 
 // Delegación de eventos para botones que se repintan.
@@ -692,6 +748,7 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest('button');
   if (!btn || !currentUser) return;
   if (btn.dataset.signup) toggleSignup(btn.dataset.signup, btn);
+  else if (btn.dataset.share) shareRoute(btn.dataset.share);
   else if (btn.dataset.attendance) openAttendance(btn.dataset.attendance);
   else if (btn.dataset.edit) editRoute(btn.dataset.edit);
   else if (btn.dataset.delete) deleteRoute(btn.dataset.delete);

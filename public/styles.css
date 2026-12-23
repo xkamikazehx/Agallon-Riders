@@ -246,6 +246,7 @@ details summary { cursor: pointer; font-weight: 700; color: var(--blue-dark); pa
 }
 .route-card { border-top: 4px solid var(--blue); }
 .route-card:nth-child(even) { border-top-color: var(--red-bright); }
+.route-card.shared { outline: 3px solid var(--blue); outline-offset: 3px; }
 .route-card.past { opacity: .9; border-top-color: #c4cddb; }
 .route-top { display: flex; gap: 6px; }
 .route-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: .85rem; margin: 10px 0; }
